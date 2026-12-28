@@ -72,7 +72,7 @@ def since(tags, words):
     """What came for the first time and what went since a version, by the rule of the page (`since` in web/app.js): words of
     files written by hand, those in most files first. The number is the count now, or the last one before the word went."""
     out = []
-    for step, name in tags[-12:]:
+    for step, name, *beside in tags[-12:]:  # a version made on a branch beside the main line has a 1 at its end
         came, gone = [], []
         for w, files, hits in words:
             if not files or len(w.encode("utf-16-le")) > 56: continue
@@ -80,7 +80,7 @@ def since(tags, words):
             if hits[0][0] > step and now: came.append([w, now, files])
             if hits[0][0] <= step < hits[-1][0] and not now: gone.append([w, -hits[-1][1], files])
         order = lambda x: (-x[2], -x[1], key(x[0]))
-        out.append([step, name, sorted(came, key=order)[:18], len(came), sorted(gone, key=order)[:18], len(gone)])
+        out.append([step, name, sorted(came, key=order)[:18], len(came), sorted(gone, key=order)[:18], len(gone), *beside])
     return out
 
 def make(page, folder, block=24 << 10, room=256 << 10):

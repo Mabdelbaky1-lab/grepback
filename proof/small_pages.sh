@@ -2,6 +2,7 @@
 # bash proof/small_pages.sh GREPBACK NEW_FOLDER : pages of tiny invented projects in states that large ones never have.
 # Then `node proof/person.mjs PAGE.html OUT NEW_FOLDER` opens each of them, on a computer and on a phone, in both languages.
 set -e
+root="$(cd "$(dirname "$0")/.." && pwd)"
 gb="$1"; mkdir -p "$2"; out="$(cd "$2" && pwd)"; work="$out/work"; rm -rf "$work"; mkdir "$work"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_AUTHOR_NAME="Sara Example" GIT_AUTHOR_EMAIL=sara@example.org GIT_COMMITTER_NAME="Omar Sample" GIT_COMMITTER_EMAIL=omar@example.org
 new() { git init -q -b main "$work/$1"; cd "$work/$1"; }
@@ -24,6 +25,8 @@ new open; echo hello > a; save 2020-01-01T10:00:00Z one; git checkout -q -b side
 # Versions made on a branch beside the main line, as many projects do, and a file that is left out and has a longer path than a phone is wide.
 new beside; far=static/third/party/scripts/that/nobody/here/has/written; mkdir -p $far; echo x > $far/library.min.js; echo hello > a; save 2024-01-10T10:00:00Z one; git tag 1.0rc1; git tag 1.0; echo "hello early" > a; save 2024-06-10T10:00:00Z two
 git checkout -q -b stable; for v in 2.0a1 2.0 2.0.1; do echo "fix for $v" >> b; save "2024-07-10T10:00:00Z" "fix for $v"; git tag $v; done; git checkout -q main; echo "hello early laterName" > a; save 2024-09-10T10:00:00Z three; page beside hello
+# In parts for the web, too; a second program finds the same lists in both.
+"$gb" --page "$out/beside.parts/" --title beside hello > /dev/null; python3 -I "$root/tools/parts.py" compare "$out/beside.html" "$out/beside.parts" > /dev/null
 # Names of any kind: the longest that counts as a word, Arabic, one that left and came back nine times, two that always go together.
 long="$(printf 'aVeryLongNameThatSomebodyReallyWrote%.0s' 1 2)AndItGoesOnUntilOneHundred"; new names
 for n in $(seq 1 30); do { for k in $(seq $n); do echo "فاتورة = $k; pairOne pairTwo"; done; [ $((n % 3)) = 0 ] || echo "comesAndGoes comesAndGoes"; [ "$n" -lt 25 ] && echo "$long"; [ "$n" -gt 12 ] && echo "ضريبة_القيمة_المضافة"; echo end; } > a; save "$(printf '%d-%02d-03T10:00:00Z' $((2022 + (n - 1) / 6)) $(((n - 1) % 6 * 2 + 1)))" "تعديل رقم $n"; done; page names فاتورة
