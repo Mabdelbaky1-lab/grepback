@@ -28,7 +28,7 @@ jobs:
           - { computer: windows-2025, crlf: "false" }
           - { computer: windows-2025, crlf: "true" }
     runs-on: ${{ matrix.computer }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Line ends as many people have them on Windows
         env:
@@ -120,7 +120,10 @@ jobs:
       - name: Program and page
         run: |
           cargo build --offline --locked --release
-          target/release/grepback -C lab/python-stdnum.git --tip eca9f52222a97270f7774092e6a7765f6e92eaf1 --page lab/page.html Boston --title python-stdnum --url https://github.com/arthurdejong/python-stdnum --tales samples/python-stdnum.tsv
+          # The same page twice: as one file, and in parts for the web.
+          for page in lab/page.html lab/web/; do
+            target/release/grepback -C lab/python-stdnum.git --tip eca9f52222a97270f7774092e6a7765f6e92eaf1 --page $page Boston --title python-stdnum --url https://github.com/arthurdejong/python-stdnum --tales samples/python-stdnum.tsv
+          done
       # In Chrome everything: the numbers, a person with a hundred looks, and the whole site with its proof.
       - name: The page in Chrome
         if: matrix.browser == 'chrome'
@@ -133,7 +136,7 @@ jobs:
         if: matrix.browser != 'chrome'
         env:
           BROWSER: ${{ matrix.browser }}
-        run: node proof/webdriver.mjs "$BROWSER" lab/page.html lab/looks
+        run: node proof/webdriver.mjs "$BROWSER" lab/page.html lab/looks lab/web
       - name: The pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

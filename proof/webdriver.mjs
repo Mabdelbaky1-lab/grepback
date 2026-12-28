@@ -1,6 +1,6 @@
-// node proof/webdriver.mjs BROWSER PAGE.html FOLDER [SITE] : uses the page of python-stdnum in a real Firefox, Safari, Edge or Chrome, with
-// real keys and clicks, through the driver that comes with the browser. No library. SITE: a finished site (site/make.mjs); its first
-// project is opened, too. BROWSER: firefox, safari, edge, chrome, or trial (proof/driver.mjs). It ends with 1 when something is wrong.
+// node proof/webdriver.mjs BROWSER PAGE.html FOLDER [WEB_FOLDER] : uses the page of python-stdnum in a real Firefox, Safari, Edge or Chrome, with
+// real keys and clicks, through the driver that comes with the browser. No library. WEB_FOLDER: the same project made with --page FOLDER/, for
+// the web, in parts. BROWSER: firefox, safari, edge, chrome, or trial (proof/driver.mjs). It ends with 1 when something is wrong.
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import net from 'node:net'; import path from 'node:path'; import { serve } from '../site/serve.mjs'; import { sleep } from '../site/chrome.mjs';
 const [, , name, page, out, site = ''] = process.argv, env = process.env, exe = process.platform === 'win32' ? '.exe' : '';
 const port = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)) }) });
@@ -48,8 +48,8 @@ try {
   await open(at + '?lang=ar&x=2'); ok('Arabic runs from right to left', await js('document.documentElement.dir') === 'rtl', 0); await story('Arabic', /^بقيت.*Boston.*526/s); await picture('arabic');
   await size(500, 860); await open(at + '?lang=ar&x=3'); await picture('small-arabic'); ok('a small window shows the pen in the field', await js("getComputedStyle(document.querySelector('.pen')).display") === 'block', 0);
   if (site) {
-    s2 = await serve(site); const first = JSON.parse(fs.readFileSync(path.join(site, 'site.json'))).projects[0]; await size(1280, 900);
-    for (const lang of ['', 'ar/']) { await open(`${s2.address}${first.name}/${lang}`); await seen('the page in parts tells a story ' + lang, /\S.{20}/s, () => text('#story')); await write(field, first.words.at(-1)); await seen('a typed word ' + lang, new RegExp(first.words.at(-1).replace(/[^\p{L}\p{N}_]/gu, '.')), () => text('#story')); await picture('parts-' + (lang ? 'ar' : 'en')) }
+    s2 = await serve(site); await size(1280, 900);
+    for (const lang of ['', 'ar/']) { await open(s2.address + lang); await seen('the page in parts tells a story ' + lang, /Boston.*526/s, () => text('#story')); await write(field, 'nosetests'); await seen('a typed word, from another part ' + lang, /nosetests/, () => text('#story')); await picture('parts-' + (lang ? 'ar' : 'en')) }
     ok('every file came', !s2.asked.some(a => a[0] >= 400 && !/favicon|apple-touch/.test(a[1])), s2.asked.filter(a => a[0] >= 400));
   }
 } catch (e) { ok('no step broke off', false, e.message) }
