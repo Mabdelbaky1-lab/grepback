@@ -1,5 +1,7 @@
 //! Which of the many tags of a project are worth a line in a list of versions.
 
+use std::collections::HashMap;
+
 /// A tag, and where it stands on the main line.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
@@ -34,8 +36,43 @@ fn to_try_out(name: &str) -> bool {
     false
 }
 
+/// The numbers of a version, and what stands before them: `v2.6.39` is 2, 6, 39, and `OpenSSL_1_1_1b` is 1, 1, 1.
+fn numbers(name: &str) -> (&str, Vec<u64>) {
+    let from = name.find(|c: char| c.is_ascii_digit()).unwrap_or(name.len());
+    let end = name[from..].find(|c: char| !c.is_ascii_digit() && !".-_".contains(c)).map_or(name.len(), |n| from + n);
+    let all = name[from..end].split(['.', '-', '_']).map_while(|x| x.parse().ok()).collect();
+    (name[..from].trim_end_matches(['v', 'V']), all)
+}
+/// Without the versions that stand in a wrong place between the others. A late repair of an old version (`0.14.10` behind
+/// `17.0.0`) says nothing about the time in which it stands, and neither does `16.13.1` when its branch began before
+/// `16.13.0`. When most of them were in a wrong place, the project counts in another way, and all stay.
+fn in_order(list: Vec<&Version>) -> Vec<&Version> {
+    let all: Vec<(&str, Vec<u64>)> = list.iter().map(|v| numbers(&v.name)).collect();
+    // One from beside the main line that repairs a version of the main line, but stands before it.
+    let early = |k: usize| {
+        let (series, mine) = &all[k];
+        let repairs = |(v, (other, n)): (&&Version, &(&str, Vec<u64>))| {
+            !v.beside && other == series && n.len() > 1 && mine.len() > 1 && n[..2] == mine[..2] && n < mine
+        };
+        list[k].beside && list[k + 1..].iter().zip(&all[k + 1..]).any(repairs)
+    };
+    let mut highest: HashMap<&str, &Vec<u64>> = HashMap::new();
+    let mut good = vec![];
+    for (k, (series, mine)) in all.iter().enumerate() {
+        let fits = !early(k) && highest.get(series).is_none_or(|h| mine >= *h);
+        if fits {
+            highest.insert(series, mine);
+        }
+        good.push(fits);
+    }
+    if 2 * good.iter().filter(|g| **g).count() < list.len() {
+        return list;
+    }
+    list.into_iter().zip(good).filter(|x| x.1).map(|x| x.0).collect()
+}
+
 /// One version for each place on the main line, the oldest first: the finished ones, and of a branch with `5.2`, `5.2.1`,
-/// `5.2.2` ... only `5.2`. Where nothing was ever finished, the ones to try out; where no tag has a number, all.
+/// `5.2.2` ... only `5.2`. None that stands behind a higher one, see [`in_order`]. Where nothing was ever finished, the ones to try out; where no tag has a number, all.
 pub fn best(all: &[Version]) -> Vec<Version> {
     let numbered = |v: &&Version| v.name.contains(|c: char| c.is_ascii_digit());
     let mut list: Vec<&Version> = all.iter().filter(numbered).collect();
@@ -52,7 +89,7 @@ pub fn best(all: &[Version]) -> Vec<Version> {
     }
     list.sort_by_key(|v| (v.step, v.beside, v.name.chars().count(), &v.name));
     list.dedup_by_key(|v| v.step);
-    list.into_iter().cloned().collect()
+    in_order(list).into_iter().cloned().collect()
 }
 
 #[cfg(test)]
@@ -101,6 +138,26 @@ mod tests {
         let more = [v(1, false, "plugin@4.0.0"), v(2, false, "v19.0.0"), v(3, false, "release-1.2")];
         assert_eq!(best(&more), more[1..]);
         assert_eq!(best(&more[..1]), more[..1]);
+        // As in React: a late repair of an old version, and one whose branch began before the version that it repairs.
+        let react = [
+            v(1, false, "v16.12.0"),
+            v(2, true, "v16.13.1"),
+            v(3, false, "v16.13.0"),
+            v(5, true, "v17.0.0"),
+            v(6, true, "0.14.10"),
+            v(7, false, "v18.0.0"),
+        ];
+        let names = |l: &[Version]| best(l).into_iter().map(|v| v.name).collect::<Vec<_>>();
+        assert_eq!(names(&react), ["v16.12.0", "v16.13.0", "v17.0.0", "v18.0.0"]);
+        assert_eq!(names(&react[1..]), ["v16.13.0", "v17.0.0", "v18.0.0"]);
+        // As in Linux and in Git: all of them stay.
+        let linux = [v(1, false, "v2.6.39"), v(2, false, "v3.0"), v(3, false, "v3.10"), v(4, false, "v3.10.1")];
+        assert_eq!(best(&linux), linux);
+        // Years first, small numbers later: another way to count, and no reason to lose the new ones.
+        let years = [v(1, false, "2019.1"), v(2, false, "1.0"), v(3, false, "1.1"), v(4, false, "1.2")];
+        assert_eq!(best(&years), years);
+        assert_eq!(numbers("OpenSSL_1_1_1b"), ("OpenSSL_", vec![1, 1, 1]));
+        assert_eq!(numbers("stable"), ("stable", vec![]));
         // Nothing is finished yet, and no numbers at all.
         assert_eq!(best(&[v(1, false, "0.1a1"), v(2, false, "0.1b1")]).len(), 2);
         assert_eq!(best(&[v(1, false, "stable"), v(2, false, "tested")]).len(), 2);
