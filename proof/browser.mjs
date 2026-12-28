@@ -1,7 +1,7 @@
 // One way to use two browsers like a person, for the proofs of the page: real keys, real clicks, pictures.
 //   const b = await browser('chrome' | 'safari' | PATH_OF_A_CHROME, FOLDER)
 // chrome: Google Chrome without a window, from its usual places or from the variable CHROME. safari: Safari's engine on this Mac, proof/safari.swift. Nobody sees a window of either.
-import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { ended, away } from '../site/chrome.mjs';
 const PLACES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'];
 export const sleep = t => new Promise(r => setTimeout(r, t));
 export async function browser(kind, folder) {
@@ -41,7 +41,7 @@ async function chrome(program, folder) {
     async shot(file, full) { const p = { format: 'png', captureBeyondViewport: !!full }; if (full) { const m = (await c('Page.getLayoutMetrics')).cssContentSize; p.clip = { x: 0, y: 0, width: W, height: Math.min(m.height, 6000), scale: 1 } } fs.writeFileSync(file, Buffer.from((await c('Page.captureScreenshot', p)).data, 'base64')) },
     /* errors of the page, and what it asked for in the network */
     async seen() { const o = []; for (const e of ev) { if (e.method === 'Runtime.exceptionThrown') o.push('error: ' + JSON.stringify(e.params.exceptionDetails).slice(0, 400)); if (e.method === 'Log.entryAdded' && e.params.entry.level === 'error') o.push('error: ' + e.params.entry.text); if (e.method === 'Network.requestWillBeSent' && !/^(file|data|blob|about):/.test(e.params.request.url)) o.push('asked for: ' + e.params.request.url) } ev.length = 0; return o },
-    async close() { s.close(); ch.kill(); await sleep(300); fs.rmSync(prof, { recursive: true, force: true }) },
+    async close() { s.close(); await ended(ch); away(prof) },
   };
 }
 async function safari(folder) {

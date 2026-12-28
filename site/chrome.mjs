@@ -3,6 +3,11 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const PLACES = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
 export const sleep = t => new Promise(r => setTimeout(r, t));
+// Asks a program to end and waits until it has. Who does not listen for ten seconds is ended without asking.
+export const ended = child => new Promise(r => { if (child.exitCode !== null || child.signalCode !== null) return r(); const t = setTimeout(() => child.kill('SIGKILL'), 10000); child.once('exit', () => { clearTimeout(t); r() }); child.kill() });
+// Deletes the profile. The helpers of a browser may still write into it for a moment. If something stays, it stays in the folder for
+// temporary files, and that is no reason to throw a finished page away.
+export const away = folder => { try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) } catch (e) { console.log(`(not deleted: ${folder}, ${e.code})`) } };
 export async function chrome() {
   const program = PLACES.find(p => p && fs.existsSync(p)); if (!program) throw Error('Google Chrome is not here. Name it: CHROME=PATH');
   const profile = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'grepback-chrome-'));
@@ -30,6 +35,6 @@ export async function chrome() {
   const faults = () => events.flatMap(e => e.method === 'Runtime.exceptionThrown' ? [e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text] : e.method === 'Log.entryAdded' && e.params.entry.level === 'error' ? [e.params.entry.text + ' ' + (e.params.entry.url || '')] : []);
   const asked = () => events.filter(e => e.method === 'Network.requestWillBeSent').map(e => e.params.request.url);
   const bytes = () => events.filter(e => e.method === 'Network.loadingFinished').reduce((n, e) => n + e.params.encodedDataLength, 0);
-  const close = async () => { s.close(); await new Promise(r => { child.once('exit', r); end(); setTimeout(r, 3000) }); process.off('exit', end); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) };
+  const close = async () => { s.close(); await ended(child); process.off('exit', end); away(profile) };
   return { call, js, until, open, picture, faults, asked, bytes, close };
 }
