@@ -134,7 +134,7 @@ fn too_much_to_look_into() {
     l.write("vendor/zz.c", b"oldThing()\n");
     let filler = "filler line of text\n".repeat(104_000);
     l.write("vendor/f100.c", filler.as_bytes());
-    for n in 101..210 {
+    for n in 101..700 {
         std::fs::hard_link(l.0.join("vendor/f100.c"), l.0.join(format!("vendor/f{n}.c"))).unwrap();
     }
     l.commit("one");
