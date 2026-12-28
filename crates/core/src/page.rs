@@ -244,7 +244,6 @@ fn head(j: &mut Json, x: &Page, l: &List, o: &Options) {
             });
         }
     });
-    j.key("steps_per_block").number(STEPS as i64);
 }
 
 /// The last lines, and where words that are gone still stand.
@@ -301,6 +300,7 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
                 j.list(|j| place(j.text(&String::from_utf8_lossy(first)), b));
             }
         });
+        j.key("steps_per_block").number(STEPS as i64);
         j.key("step_blocks").list(|j| {
             for b in &x.steps {
                 j.list(|j| place(j, b));
@@ -412,6 +412,7 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
             })
         });
         j.key("word_blocks").list(|j| x.words.blocks.iter().zip(&words).for_each(|(b, x)| found(j, &b.0, x)));
+        j.key("steps_per_block").number(STEPS as i64);
         j.key("step_blocks").list(|j| {
             for x in &steps {
                 j.list(|j| three(j, x));
