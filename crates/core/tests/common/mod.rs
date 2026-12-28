@@ -137,7 +137,8 @@ pub fn slowly(dir: &Path, commit: &str, skip: Skip, out: &HashSet<Vec<u8>>) -> C
         let head = String::from_utf8_lossy(&entry[..tab]).into_owned();
         let head: Vec<&str> = head.split(' ').collect();
         let name = entry[tab + 1..].rsplit(|b| *b == b'/').next().unwrap();
-        if !head[0].starts_with("100") || skip.file(name).is_some() {
+        let copied = entry[tab + 1..].split(|b| *b == b'/').rev().skip(1).any(|f| skip.folder(f).is_some());
+        if !head[0].starts_with("100") || copied || skip.file(name).is_some() {
             continue;
         }
         if out.contains(&entry[tab + 1..]) {
@@ -196,7 +197,14 @@ pub fn right(dir: &Path, wish: &Wish) -> List {
     let line = git(dir, &["rev-list", "--first-parent", "--reverse", tip]);
     let line: Vec<&str> = line.lines().collect();
     assert_eq!(l.steps(), line.len());
-    let out = stays(dir, &line, wish.skip);
+    let mut out = stays(dir, &line, wish.skip);
+    let below = |path: &[u8], not: &String| {
+        path.strip_prefix(not.trim_end_matches('/').as_bytes()).is_some_and(|r| matches!(r, [] | [b'/', ..]))
+    };
+    for (commit, out) in line.iter().zip(&mut out).filter(|_| !wish.not.is_empty()) {
+        let all = git_bytes(dir, &["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit]);
+        out.extend(all.split(|b| *b == 0).filter(|p| wish.not.iter().any(|n| below(p, n))).map(<[u8]>::to_vec));
+    }
     for (k, commit) in line.iter().enumerate() {
         assert_eq!(l.id(k).hex(l.repo.kind), *commit);
         let ours = l.counts(k as u32, &Progress::new(2)).unwrap();

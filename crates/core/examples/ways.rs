@@ -19,7 +19,7 @@ fn main() -> Result<(), Error> {
             let repo = Repo::discover(a[0].as_ref())?;
             let start = Instant::now();
             let (line, _) = main_line(&repo, repo.resolve(a.get(2).map_or("HEAD", |s| s))?, |_| false)?;
-            let walked = walk(&repo, &line, Skip::default(), &[], &p)?;
+            let walked = walk(&repo, &line, Skip::default(), Default::default(), &p)?;
             let walking = start.elapsed();
             let c = count(repo.store()?, walked, Task { way, ..Task::new(Skip::default()) }, &p)?;
             times.push((start.elapsed() - walking, walking));

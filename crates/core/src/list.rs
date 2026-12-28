@@ -16,7 +16,7 @@ use crate::count::{Task, Way, Work};
 use crate::index::{self, About, Segment};
 use crate::skip::{in_order, Left, Reason, Skip};
 use crate::stay::{by_content, can_be_cut, count_stays};
-use crate::walk::{main_line, walk, Step};
+use crate::walk::{main_line, walk, Area, Step};
 use crate::{day, Error, Progress};
 use grepback_git::check::crc32;
 use grepback_git::hash::sha1;
@@ -55,6 +55,7 @@ pub struct List {
     pub folder: PathBuf,
     pub skip: Skip,
     pub only: Vec<String>,
+    pub not: Vec<String>,
     /// What had to be done before the first question. `None`: the list was up to date.
     pub made: Option<Made>,
 }
@@ -78,22 +79,24 @@ const KEPT: usize = 8;
 
 impl List {
     pub fn open(from: &Path, wish: &Wish, p: &Progress) -> Result<List, Error> {
-        if !wish.not.is_empty() {
-            return crate::not_yet("--not");
-        }
         let start = Instant::now();
         let repo = Repo::discover(from)?;
         let tip = repo.resolve(if wish.tip.is_empty() { "HEAD" } else { &wish.tip })?;
         let folder = place(&repo, wish.place.as_deref())?;
-        let about = About { kind: repo.kind, skip: wish.skip, only: wish.only.clone(), cut: false };
+        let about =
+            About { kind: repo.kind, skip: wish.skip, only: wish.only.clone(), not: wish.not.clone(), cut: false };
         let rules = rules(&about, &repo);
+        let whole = |repo, pieces, folder, made| {
+            let Wish { skip, only, not, .. } = wish.clone();
+            List { repo, pieces, tip, folder, skip, only, not, made }
+        };
         // `prove` compares the objects while they are read, so everything has to be read again.
         let mut views = if wish.fresh || wish.prove { vec![] } else { read_views(&folder) };
 
         // Up to date?
         if let Some(k) = views.iter().position(|v| v.rules == rules && v.tip == tip.hex(repo.kind)) {
             if let Some(pieces) = open_pieces(&folder, &views[k]).filter(|p| fits(&repo, p, tip)) {
-                return Ok(List { repo, pieces, tip, folder, skip: wish.skip, only: wish.only.clone(), made: None });
+                return Ok(whole(repo, pieces, folder, None));
             }
             views.remove(k);
         }
@@ -130,7 +133,7 @@ impl List {
         let found = start.elapsed();
         let mut made = None;
         if !line.steps.is_empty() {
-            let walked = walk(&repo, &line, wish.skip, &wish.only, p)?;
+            let walked = walk(&repo, &line, wish.skip, Area { only: &wish.only, not: &wish.not }, p)?;
             let walk_done = start.elapsed();
             let way = wish.way.unwrap_or(Way::Differences);
             let task = Task { way, prove: wish.prove, ..Task::new(wish.skip) };
@@ -162,9 +165,13 @@ impl List {
         views.truncate(KEPT);
         drop(open);
         write_views(&folder, &views)?;
-        Ok(List { repo, pieces, tip, folder, skip: wish.skip, only: wish.only.clone(), made })
+        Ok(whole(repo, pieces, folder, made))
     }
 
+    /// The part of the project that is counted.
+    pub fn area(&self) -> Area<'_> {
+        Area { only: &self.only, not: &self.not }
+    }
     pub fn steps(&self) -> usize {
         self.pieces.iter().map(|p| p.1).sum()
     }
@@ -216,13 +223,30 @@ impl List {
         }
         in_order(all)
     }
+    /// Paths of [`Wish::not`] that name nothing: no change ever held them, or they lie in a folder that is left out for
+    /// another reason. Probably a slip of the hand.
+    pub fn named_nothing(&self) -> Vec<&str> {
+        let left: std::collections::HashSet<String> =
+            self.left().into_iter().filter(|l| l.reason == Reason::Asked).map(|l| l.path).collect();
+        let there = |n: &str| left.contains(n) || left.contains(&format!("{n}/"));
+        self.not.iter().map(|n| n.trim_end_matches('/')).filter(|n| !there(n)).collect()
+    }
     /// Files that are left out because of their content just before or just after a step.
     pub fn out_at(&self, step: u32) -> std::collections::HashSet<String> {
-        let there = |l: &Left, step: Option<u32>| {
-            step.is_some_and(|s| l.hits.iter().filter(|h| h.0 <= s).map(|h| h.1).sum::<i32>() > 0)
-        };
-        let mine = |l: &Left| by_content(l.reason) && (there(l, Some(step)) || there(l, step.checked_sub(1)));
-        self.left().into_iter().filter(mine).map(|l| l.path).collect()
+        // How many of each file before the step, and after it. Nothing is copied: this is asked for thousands of steps.
+        let mut there: HashMap<(&str, Reason), [i32; 2]> = HashMap::new();
+        let mut base = 0;
+        for (s, keep) in &self.pieces {
+            for l in s.left.iter().filter(|l| by_content(l.reason)) {
+                let n = there.entry((&l.path, l.reason)).or_default();
+                for h in l.hits.iter().take_while(|h| (h.0 as usize) < *keep && h.0 + base <= step) {
+                    n[0] += if h.0 + base < step { h.1 } else { 0 };
+                    n[1] += h.1;
+                }
+            }
+            base += *keep as u32;
+        }
+        there.into_iter().filter(|x| x.1.iter().any(|n| *n > 0)).map(|x| x.0 .0.to_string()).collect()
     }
     pub fn size(&self) -> u64 {
         self.pieces.iter().map(|p| p.0.size).sum()
@@ -398,15 +422,18 @@ fn fits(repo: &Repo, pieces: &[(Segment, usize)], tip: Oid) -> bool {
 }
 
 fn rules(a: &About, repo: &Repo) -> String {
-    let mut only = a.only.clone();
-    only.sort();
-    let paths = sha1(only.join("\0").as_bytes());
-    let paths = if only.is_empty() { "all".into() } else { Oid::new(&paths).short() };
+    let name = |paths: &[String]| {
+        let mut paths = paths.to_vec();
+        paths.sort();
+        Oid::new(&sha1(paths.join("\0").as_bytes())).short()
+    };
+    let paths = if a.only.is_empty() { "all".into() } else { name(&a.only) };
+    let not = if a.not.is_empty() { String::new() } else { format!(",not={}", name(&a.not)) };
     // A copy that was cut off can be fetched deeper. Then it begins at other commits, and the old list is of no use.
     let mut border: Vec<String> = repo.shallow.iter().map(|id| id.hex(repo.kind)).collect();
     border.sort();
     let border = if border.is_empty() { "full".into() } else { Oid::new(&sha1(border.concat().as_bytes())).short() };
-    format!("skip={:x},paths={paths},{border}", a.skip.0)
+    format!("skip={:x},paths={paths}{not},{border}", a.skip.0)
 }
 fn read_views(folder: &Path) -> Vec<View> {
     let text = std::fs::read_to_string(folder.join("branches")).unwrap_or_default();

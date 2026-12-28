@@ -7,7 +7,8 @@
 //! blocks     each one squeezed by itself (RFC 1951, "deflate-raw" in browsers)
 //! ```
 //!
-//! A page that is one file holds everything; a page on the web can ask only for the blocks it needs (`Range`).
+//! A page that is one file holds everything. A page on the web gets the same blocks in several files ([`make_parts`]) and
+//! loads only those that it needs.
 //! The numbers are those of the list, change by change. The names of the authors, addresses and things that look like a
 //! key do not get into this file.
 
@@ -17,8 +18,9 @@ use crate::index::{join, Segment};
 use crate::json::Json;
 use crate::list::List;
 use crate::people::People;
-use crate::story::{self, Tale, Tales};
+use crate::story::{self, Files, Last, Tale, Tales};
 use crate::{day, each, pack, secret, words, Error, Progress};
+use grepback_git::hash::sha256;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const MAGIC: &[u8; 16] = b"grepback page 2\n";
@@ -26,10 +28,15 @@ pub const FORM: i64 = 2;
 /// Bytes of a block before it is squeezed.
 const BLOCK: usize = 48 << 10;
 const STEPS: usize = 256;
+/// Bytes of a file of a page in parts. The steps are loaded all together, so their files may be larger.
+const FILE: usize = 256 << 10;
+const STEP_FILE: usize = 1 << 20;
+/// For so many versions a page in parts says what came and what went.
+const VERSIONS: usize = 12;
 /// A password stands in few places at once. What stands there more often is a word like `sha256`.
 const RARE: i64 = 5;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Options {
     pub name: String,
     /// Where the project can be seen.
@@ -56,17 +63,23 @@ pub fn key(w: &str) -> Vec<u8> {
     k.into_bytes()
 }
 
-/// The page in parts, for the web: names and contents of the files `head.json` and `NAME.bin`. A name is one letter
-/// (`s` steps, `w` words, `l` last lines) and the first 16 digits of the SHA-256 of the content. The head is that of
-/// form 2 with `"parts":true`; `samples/parts` shows one, `tools/parts.py` reads, makes and compares them.
-pub fn make_parts(_l: &List, _o: &Options, _p: &Progress) -> Result<Vec<(String, Vec<u8>)>, Error> {
-    crate::not_yet("a page in parts")
+/// Everything that a page shows, before it is written down.
+struct Page {
+    words: Words,
+    steps: Vec<Vec<u8>>,
+    tags: Vec<(u32, String)>,
+    start: Vec<String>,
+    tales: Vec<Tale>,
+    /// Words that are gone, but still stand in files that are not counted: how often, and where most of them.
+    still: BTreeMap<String, (i64, String)>,
+    /// All of these files could be read.
+    whole: bool,
+    last: Vec<Last>,
+    min_peak: usize,
 }
 
-pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
-    if o.public {
-        return crate::not_yet("--public");
-    }
+/// `versions`: also what came and what went since each of the newest versions.
+fn gather(l: &List, o: &Options, p: &Progress, versions: bool) -> Result<Page, Error> {
     let dates = l.dates();
     // One piece is easier to read than many. A cut one is made whole, too.
     let temp = l.folder.join(format!("{}.half", crate::list::new_name()));
@@ -97,8 +110,7 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
     looks.push(last);
     looks.sort_unstable();
     looks.dedup();
-    p.start("reading the files", 1);
-    let files = story::files_of(l, &looks, &mut people)?;
+    let files = story::files_at(l, &looks, &mut people, p)?;
     // Words that stood as a password somewhere. A common word that somebody once took as a password stays.
     p.start("looking for passwords", 1);
     for w in l.secret_words(p)? {
@@ -110,7 +122,7 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
     }
     people.hidden.retain(|w| s.find(w.as_bytes()).is_ok_and(|x| x.is_some_and(|x| Life::of(&x.1).peak.1 <= RARE)));
     let t = match &files {
-        Some(f) => story::tales(l, s, f, &people, p)?,
+        Some(f) => story::tales(l, s, f, &people, !o.public, p)?,
         None => Tales::default(),
     };
     // What looks like a password starts no page, whoever asked for it.
@@ -124,7 +136,7 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
         }]
     };
     let known = |t: &&Tale| t.words.iter().all(|w| fine(w) && s.find(w.as_bytes()).is_ok_and(|x| x.is_some()));
-    let tales: Vec<&Tale> = if o.tales.is_empty() { &t.tales } else { &o.tales }.iter().filter(known).collect();
+    let tales = if o.tales.is_empty() { &t.tales } else { &o.tales }.iter().filter(known).cloned().collect();
 
     // Words that are gone from the files that are counted, but not from the others.
     let gone: HashSet<Vec<u8>> = story::all_lives(s, p, |e, _| {
@@ -149,19 +161,107 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
             }
         }
     })?;
+    // What stands in these files is no text for a page. Only how often a word is there, and the name of the file.
+    let still = still.into_iter().map(|(w, (n, _, path))| {
+        // 0: it stands there, but not all of these files could be read, so there is no number.
+        (String::from_utf8_lossy(&w).into_owned(), (if whole { n } else { 0 }, secret::plain(&path)))
+    });
+    let still = still.collect();
 
+    let steps = step_blocks(l, &dates, (!o.public).then_some(&people), p)?;
+    let newest = if versions { &tags[tags.len().saturating_sub(VERSIONS)..] } else { &[] };
+    let mut min_peak = 1;
+    loop {
+        let words = word_blocks(s, files.as_ref(), &people, min_peak, newest, p)?;
+        let size = words.blocks.iter().map(|b| b.1.len()).sum::<usize>() + steps.iter().map(Vec::len).sum::<usize>();
+        if size > o.most && min_peak < 1 << 20 {
+            // Half as many words need roughly half the room.
+            min_peak = (min_peak + 1).max(min_peak * size / o.most * 3 / 4);
+            continue;
+        }
+        let last = t.last;
+        return Ok(Page { words, steps, tags, start, tales, still, whole, last, min_peak });
+    }
+}
+
+/// The part of the head that both forms share.
+fn head(j: &mut Json, x: &Page, l: &List, o: &Options) {
+    let dates = l.dates();
+    j.key("form").number(FORM).key("name").text(&secret::plain(&o.name));
+    j.key("public").yes(o.public);
+    for (k, v) in [("url", &o.url), ("link", &o.link), ("licence", &o.licence)] {
+        j.key(k);
+        match v {
+            Some(s) => j.text(s),
+            None => j.null(),
+        };
+    }
+    j.key("tip").text(&l.tip.hex(l.repo.kind)).key("steps").number(l.steps() as i64);
+    j.key("from").text(&day::text(dates[0])).key("to").text(&day::text(dates[dates.len() - 1]));
+    j.key("history_complete").yes(!l.cut());
+    // Things that the page must say, because its numbers do not show them.
+    j.key("uncounted_read").yes(x.whole).key("future").number(l.from_the_future() as i64);
+    j.key("replaced").yes(l.repo.replaced > 0 || l.repo.grafts);
+    j.key("only").list(|j| {
+        l.only.iter().for_each(|x| {
+            j.text(&secret::plain(x));
+        })
+    });
+    j.key("words").number(x.words.count as i64);
+    // Words that were never there so often at the same time are not in this file.
+    j.key("min_peak").number(x.min_peak as i64).key("hidden_keys").number(x.words.hidden as i64);
+    j.key("start").list(|j| {
+        x.start.iter().take(3).for_each(|w| {
+            j.text(&secret::word(w));
+        })
+    });
+    j.key("tales").list(|j| {
+        for t in &x.tales {
+            j.object(|j| {
+                j.key("w").list(|j| {
+                    t.words.iter().take(3).for_each(|w| {
+                        j.text(&secret::word(w));
+                    })
+                });
+                match &t.own {
+                    Some((en, ar)) => j.key("en").text(en).key("ar").text(ar),
+                    None => j.key("key").text(&t.key),
+                };
+            });
+        }
+    });
+    j.key("tags").list(|j| {
+        for (step, name) in &x.tags {
+            j.list(|j| {
+                j.number(*step as i64).text(name);
+            });
+        }
+    });
+    j.key("left").list(|j| {
+        for x in l.left() {
+            j.list(|j| {
+                j.text(&secret::plain(&x.path)).text(x.reason.key()).number(x.now() as i64);
+            });
+        }
+    });
+}
+
+/// The last lines, and where words that are gone still stand.
+fn more<'a>(
+    still: impl Iterator<Item = (&'a String, &'a (i64, String))>,
+    last: impl Iterator<Item = &'a Last>,
+) -> String {
     let mut more = Json::default();
     more.object(|j| {
         j.key("still").object(|j| {
-            for (w, (n, _, path)) in &still {
-                j.key(&String::from_utf8_lossy(w)).list(|j| {
-                    // 0: it stands there, but not all of these files could be read, so there is no number.
-                    j.number(if whole { *n } else { 0 }).text(&secret::plain(path));
+            for (w, (n, path)) in still {
+                j.key(w).list(|j| {
+                    j.number(*n).text(path);
                 });
             }
         });
         j.key("last").object(|j| {
-            for x in &t.last {
+            for x in last {
                 j.key(&x.word).list(|j| {
                     j.text(&x.path).number(x.line as i64);
                     j.list(|j| {
@@ -180,110 +280,172 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
             }
         });
     });
-    let more = deflate(more.out.as_bytes());
+    more.out
+}
 
-    let mut min_peak = 1;
-    loop {
-        let (blocks, words, hidden) = word_blocks(s, files.as_ref(), &people, min_peak, p)?;
-        let steps = step_blocks(l, &dates, &people, p)?;
-        let size = blocks.iter().map(|b| b.1.len()).sum::<usize>() + steps.iter().map(Vec::len).sum::<usize>();
-        if size > o.most && min_peak < 1 << 20 {
-            // Half as many words need roughly half the room.
-            min_peak = (min_peak + 1).max(min_peak * size / o.most * 3 / 4);
-            continue;
-        }
-        let mut j = Json::default();
-        j.object(|j| {
-            j.key("form").number(FORM).key("name").text(&secret::plain(&o.name));
-            j.key("public").yes(o.public);
-            for (k, v) in [("url", &o.url), ("link", &o.link), ("licence", &o.licence)] {
-                j.key(k);
-                match v {
-                    Some(s) => j.text(s),
-                    None => j.null(),
-                };
+/// The page as one file.
+pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
+    let x = gather(l, o, p, false)?;
+    let more = deflate(more(x.still.iter(), x.last.iter()).as_bytes());
+    let mut j = Json::default();
+    j.object(|j| {
+        head(j, &x, l, o);
+        let mut at = 0;
+        let mut place = |j: &mut Json, b: &[u8]| {
+            j.number(at as i64).number(b.len() as i64);
+            at += b.len();
+        };
+        j.key("word_blocks").list(|j| {
+            for (first, b) in &x.words.blocks {
+                j.list(|j| place(j.text(&String::from_utf8_lossy(first)), b));
             }
-            j.key("tip").text(&l.tip.hex(l.repo.kind)).key("steps").number(l.steps() as i64);
-            j.key("from").text(&day::text(dates[0])).key("to").text(&day::text(dates[dates.len() - 1]));
-            j.key("history_complete").yes(!l.cut());
-            // Things that the page must say, because its numbers do not show them.
-            j.key("uncounted_read").yes(whole).key("future").number(l.from_the_future() as i64);
-            j.key("replaced").yes(l.repo.replaced > 0 || l.repo.grafts);
-            j.key("only").list(|j| {
-                l.only.iter().for_each(|x| {
-                    j.text(&secret::plain(x));
-                })
-            });
-            j.key("words").number(words as i64);
-            // Words that were never there so often at the same time are not in this file.
-            j.key("min_peak").number(min_peak as i64).key("hidden_keys").number(hidden as i64);
-            j.key("start").list(|j| {
-                start.iter().take(3).for_each(|w| {
-                    j.text(&secret::word(w));
-                })
-            });
-            j.key("tales").list(|j| {
-                for t in &tales {
-                    j.object(|j| {
-                        j.key("w").list(|j| {
-                            t.words.iter().take(3).for_each(|w| {
-                                j.text(&secret::word(w));
-                            })
-                        });
-                        match &t.own {
-                            Some((en, ar)) => j.key("en").text(en).key("ar").text(ar),
-                            None => j.key("key").text(&t.key),
-                        };
-                    });
-                }
-            });
-            j.key("tags").list(|j| {
-                for (step, name) in &tags {
-                    j.list(|j| {
-                        j.number(*step as i64).text(name);
-                    });
-                }
-            });
-            j.key("left").list(|j| {
-                for x in l.left() {
-                    j.list(|j| {
-                        j.text(&secret::plain(&x.path)).text(x.reason.key()).number(x.now() as i64);
-                    });
-                }
-            });
-            let mut at = 0;
-            j.key("word_blocks").list(|j| {
-                for (first, b) in &blocks {
-                    j.list(|j| {
-                        j.text(&String::from_utf8_lossy(first)).number(at as i64).number(b.len() as i64);
-                    });
-                    at += b.len();
-                }
-            });
-            j.key("steps_per_block").number(STEPS as i64);
-            j.key("step_blocks").list(|j| {
-                for b in &steps {
-                    j.list(|j| {
-                        j.number(at as i64).number(b.len() as i64);
-                    });
-                    at += b.len();
-                }
-            });
-            j.key("last_block").list(|j| {
-                j.number(at as i64).number(more.len() as i64);
-            });
         });
-        let mut out = MAGIC.to_vec();
-        out.extend_from_slice(&(j.out.len() as u32).to_le_bytes());
-        out.extend_from_slice(j.out.as_bytes());
-        blocks.iter().for_each(|b| out.extend_from_slice(&b.1));
-        steps.iter().for_each(|b| out.extend_from_slice(b));
-        out.extend_from_slice(&more);
-        return Ok(out);
+        j.key("steps_per_block").number(STEPS as i64);
+        j.key("step_blocks").list(|j| {
+            for b in &x.steps {
+                j.list(|j| place(j, b));
+            }
+        });
+        j.key("last_block").list(|j| place(j, &more));
+    });
+    let mut out = MAGIC.to_vec();
+    out.extend_from_slice(&(j.out.len() as u32).to_le_bytes());
+    out.extend_from_slice(j.out.as_bytes());
+    x.words.blocks.iter().for_each(|b| out.extend_from_slice(&b.1));
+    x.steps.iter().for_each(|b| out.extend_from_slice(b));
+    out.extend_from_slice(&more);
+    Ok(out)
+}
+
+/// The files of a page in parts: blocks behind each other.
+#[derive(Default)]
+struct Parts {
+    files: Vec<(String, Vec<u8>)>,
+}
+impl Parts {
+    /// Puts these blocks into files of at most `most` bytes, or one block. Those of `alone` get a file for themselves.
+    /// Where each one lies: file, place, length.
+    fn put<'a>(
+        &mut self,
+        letter: char,
+        blocks: impl Iterator<Item = &'a [u8]>,
+        most: usize,
+        alone: &[usize],
+    ) -> Vec<[usize; 3]> {
+        let mut places = vec![];
+        let mut now: Vec<u8> = vec![];
+        for (k, b) in blocks.enumerate() {
+            let cut = alone.contains(&k) || k > 0 && alone.contains(&(k - 1));
+            if !now.is_empty() && (cut || now.len() + b.len() > most) {
+                self.end(letter, std::mem::take(&mut now));
+            }
+            places.push([self.files.len(), now.len(), b.len()]);
+            now.extend_from_slice(b);
+        }
+        if !now.is_empty() {
+            self.end(letter, now);
+        }
+        places
+    }
+    fn end(&mut self, letter: char, data: Vec<u8>) {
+        let sum: String = sha256(&data)[..8].iter().map(|b| format!("{b:02x}")).collect();
+        self.files.push((format!("{letter}-{sum}"), data));
     }
 }
 
-type Files = HashMap<Vec<u8>, u32>;
+/// The page in parts, for the web: names and contents of the files `head.json` and `NAME.bin`. A name is one letter
+/// (`s` steps, `w` words, `l` last lines) and the first 16 digits of the SHA-256 of the content, so an old and a new part
+/// are never mixed. The head is that of form 2 with `"parts":true`; `samples/parts` shows one, `tools/parts.py` reads,
+/// makes and compares them.
+pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Vec<u8>)>, Error> {
+    let x = gather(l, o, p, true)?;
+    // The last lines in the order of the words, so that one rule finds both.
+    let last: HashMap<&String, &Last> = x.last.iter().map(|l| (&l.word, l)).collect();
+    let mut names: Vec<(Vec<u8>, &String)> =
+        x.still.keys().chain(x.last.iter().map(|l| &l.word)).map(|w| (key(w), w)).collect();
+    names.sort_unstable();
+    names.dedup();
+    let mut groups: Vec<&[(Vec<u8>, &String)]> = vec![];
+    let (mut from, mut size) = (0, 0);
+    let one = |w: &String| more(x.still.get_key_value(w).into_iter(), last.get(w).copied().into_iter()).len();
+    for (k, (_, w)) in names.iter().enumerate() {
+        size += one(w);
+        if size > BLOCK || k + 1 == names.len() {
+            groups.push(&names[from..=k]);
+            (from, size) = (k + 1, 0);
+        }
+    }
+    let lines: Vec<Vec<u8>> = groups
+        .iter()
+        .map(|g| {
+            let still = g.iter().filter_map(|w| x.still.get_key_value(w.1));
+            deflate(more(still, g.iter().filter_map(|w| last.get(w.1).copied())).as_bytes())
+        })
+        .collect();
+
+    let mut parts = Parts::default();
+    let steps = parts.put('s', x.steps.iter().map(Vec::as_slice), STEP_FILE, &[]);
+    // The first picture must not wait for the neighbours of its words.
+    let start: Vec<Vec<u8>> = x.start.iter().take(3).map(|w| key(w)).collect();
+    let first = |firsts: Vec<&[u8]>| -> Vec<usize> {
+        start.iter().filter_map(|w| firsts.partition_point(|b| *b <= &w[..]).checked_sub(1)).collect()
+    };
+    let alone = first(x.words.blocks.iter().map(|b| b.0.as_slice()).collect());
+    let words = parts.put('w', x.words.blocks.iter().map(|b| b.1.as_slice()), FILE, &alone);
+    let alone = first(groups.iter().map(|g| g[0].0.as_slice()).collect());
+    let lines = parts.put('l', lines.iter().map(Vec::as_slice), FILE, &alone);
+    let mut j = Json::default();
+    let three = |j: &mut Json, x: &[usize; 3]| {
+        x.iter().for_each(|n| {
+            j.number(*n as i64);
+        })
+    };
+    let found = |j: &mut Json, first: &[u8], x: &[usize; 3]| {
+        j.list(|j| three(j.text(&String::from_utf8_lossy(first)), x));
+    };
+    j.object(|j| {
+        head(j, &x, l, o);
+        j.key("parts").yes(true);
+        j.key("files").list(|j| {
+            parts.files.iter().for_each(|f| {
+                j.text(&f.0);
+            })
+        });
+        j.key("word_blocks").list(|j| x.words.blocks.iter().zip(&words).for_each(|(b, x)| found(j, &b.0, x)));
+        j.key("steps_per_block").number(STEPS as i64);
+        j.key("step_blocks").list(|j| {
+            for x in &steps {
+                j.list(|j| three(j, x));
+            }
+        });
+        j.key("last_blocks").list(|j| groups.iter().zip(&lines).for_each(|(g, x)| found(j, &g[0].0, x)));
+        j.key("since").list(|j| {
+            let newest = &x.tags[x.tags.len() - x.words.since.len()..];
+            for ((step, name), [came, gone]) in newest.iter().zip(&x.words.since) {
+                j.list(|j| {
+                    j.number(*step as i64).text(name);
+                    for (list, all) in [came, gone] {
+                        j.list(|j| {
+                            for (w, n, files) in list {
+                                j.list(|j| {
+                                    j.text(w).number(*n).number(*files as i64);
+                                });
+                            }
+                        });
+                        j.number(*all as i64);
+                    }
+                });
+            }
+        });
+    });
+    let mut out = vec![("head.json".to_string(), (j.out + "\n").into_bytes())];
+    // Two files with the same content are one file.
+    let mut seen = HashSet::new();
+    let files = parts.files.into_iter().filter(|f| seen.insert(f.0.clone()));
+    out.extend(files.map(|(name, data)| (name + ".bin", data)));
+    Ok(out)
+}
+
 /// For a project in which nothing ever went: the long name that stands in most files.
 fn most_used(s: &Segment, files: Option<&Files>, people: &People, p: &Progress) -> Result<String, Error> {
     let all = story::all_lives(s, p, |e, hits| {
@@ -296,7 +458,45 @@ fn most_used(s: &Segment, files: Option<&Files>, people: &People, p: &Progress) 
     Ok(all.into_iter().max().map_or("TODO".into(), |x| x.1))
 }
 
-type Blocks = Vec<(Vec<u8>, Vec<u8>)>;
+/// The words of a page.
+struct Words {
+    /// The key of the first word, and the block.
+    blocks: Vec<(Vec<u8>, Vec<u8>)>,
+    count: usize,
+    /// So many words look like a key or a password and are not in it.
+    hidden: usize,
+    /// For each version that was asked for: what came for the first time after it, and what went.
+    since: Vec<[(Top, usize); 2]>,
+}
+/// The first words of a list, each with a number and the number of its files.
+type Top = Vec<(String, i64, u32)>;
+
+/// What came and what went, by the rule of the page (`since` in `web/app.js`): words of files written by hand, those in
+/// most files first. The number is the count now, or the last one before the word went.
+struct News {
+    word: String,
+    files: u32,
+    n: i64,
+    gone: bool,
+    /// One bit for each version.
+    of: u32,
+}
+impl News {
+    fn of(word: &str, files: u32, hits: &[(u32, i64)], tags: &[(u32, String)]) -> Option<News> {
+        let (first, last) = (hits.first()?, hits.last()?);
+        let now: i64 = hits.iter().map(|h| h.1).sum();
+        let new = |step: u32| if now > 0 { first.0 > step } else { first.0 <= step && step < last.0 };
+        let of = tags.iter().enumerate().filter(|(_, t)| new(t.0)).fold(0, |a, (k, _)| a | 1 << k);
+        let short = || word.encode_utf16().count() <= 28;
+        let n = if now > 0 { now } else { -last.1 };
+        (of > 0 && files > 0 && short()).then(|| News { word: word.into(), files, n, gone: now <= 0, of })
+    }
+    fn since(all: &[News], version: usize, gone: bool) -> (Top, usize) {
+        let mut mine: Vec<&News> = all.iter().filter(|x| x.gone == gone && x.of >> version & 1 == 1).collect();
+        mine.sort_by_cached_key(|x| (std::cmp::Reverse((x.files, x.n)), key(&x.word)));
+        (mine.iter().take(18).map(|x| (x.word.clone(), x.n, x.files)).collect(), mine.len())
+    }
+}
 
 /// Each word: bytes shared with the key before, the rest of the key, in how many files written by hand it stood
 /// (0: the page never brings it up), how many times its number changed, and the changes as in [`pack::hits`].
@@ -305,8 +505,9 @@ fn word_blocks(
     files: Option<&Files>,
     people: &People,
     min_peak: usize,
+    versions: &[(u32, String)],
     p: &Progress,
-) -> Result<(Blocks, usize, usize), Error> {
+) -> Result<Words, Error> {
     p.start("making the page", s.blocks().div_ceil(64));
     let found = story::all_lives(s, p, |e, hits| {
         if min_peak > 1 && Life::of(&hits).peak.1 < min_peak as i64 {
@@ -322,13 +523,18 @@ fn word_blocks(
         pack::number(&mut rest, if quiet { 0 } else { n as u64 });
         pack::number(&mut rest, hits.len() as u64);
         pack::hits(&mut rest, hits.iter().copied());
-        Some(Some((key(&word), rest)))
+        let news = if quiet { None } else { News::of(&word, n, &hits, versions) };
+        Some(Some((key(&word), rest, news)))
     })?;
     let mut all: Vec<(Vec<u8>, Vec<u8>)> = Vec::with_capacity(found.len());
+    let mut news = vec![];
     let mut hidden = 0;
     for x in found {
         match x {
-            Some(x) => all.push(x),
+            Some((key, rest, n)) => {
+                all.push((key, rest));
+                news.extend(n);
+            }
             None => hidden += 1,
         }
     }
@@ -364,11 +570,13 @@ fn word_blocks(
     })?;
     let mut blocks: Vec<_> = blocks.iter_mut().flat_map(std::mem::take).collect();
     blocks.sort_unstable_by_key(|b| b.0);
-    Ok((blocks.into_iter().map(|b| b.1).collect(), words, hidden))
+    let since = (0..versions.len()).map(|k| [false, true].map(|gone| News::since(&news, k, gone))).collect();
+    Ok(Words { blocks: blocks.into_iter().map(|b| b.1).collect(), count: words, hidden, since })
 }
 
 /// Each step: 5 bytes of its name, seconds since the step before, merge or not, title. The first gap counts from 1970.
-fn step_blocks(l: &List, dates: &[i64], people: &People, p: &Progress) -> Result<Vec<Vec<u8>>, Error> {
+/// Without `people` the titles are empty: they can name somebody in a form that no rule knows.
+fn step_blocks(l: &List, dates: &[i64], people: Option<&People>, p: &Progress) -> Result<Vec<Vec<u8>>, Error> {
     let found = each(p, dates.len().div_ceil(STEPS), |todo| {
         let mut out = vec![];
         while let Some(k) = todo.next() {
@@ -379,7 +587,8 @@ fn step_blocks(l: &List, dates: &[i64], people: &People, p: &Progress) -> Result
                 raw.extend_from_slice(&s.id.0[..5]);
                 pack::signed(&mut raw, date - before);
                 raw.push(s.merge as u8);
-                pack::text(&mut raw, people.cut(&secret::line(&s.title)).as_bytes());
+                let title = people.map_or(String::new(), |p| p.cut(&secret::line(&s.title)));
+                pack::text(&mut raw, title.as_bytes());
                 before = *date;
             }
             out.push((k, deflate(&raw)));

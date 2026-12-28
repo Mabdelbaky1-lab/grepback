@@ -46,4 +46,7 @@ for n in range(1, commits):
     commit(n, changed)
 p.stdin.close()
 if p.wait(): sys.exit("git fast-import failed")
+# `git fast-import` stores each version as a difference to the file that came just before it, whichever that is. No server and
+# no `git gc` leaves a history like that. So it is packed once more, as they do it.
+subprocess.run(["git", "repack", "-adfq", "--window=10", "--depth=50"], check=True, cwd=out, env=env)
 print("%d files, %d changes" % (len(files), commits))
