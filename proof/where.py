@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What lies behind the numbers of a word, for whoever writes a sentence about it (samples/NAME.tsv): in which folders it stands
-today, and which changes took most of it away or brought most of it.
+today, in which lines it stood first, and which changes took most of it away or brought most of it.
 
   python3 -I proof/where.py GREPBACK REPOSITORY [--not PATH ...] WORD ...
   WORD:PATH,PATH also names the commits that changed it there; "some+words" only counts the lines with this piece of text today
@@ -26,6 +26,9 @@ for asked in a:
         _, path, n = l.split(":", 2) if l.count(":") == 2 else (0, l.split(":", 1)[1].rsplit(":", 1)[0], l.rsplit(":", 1)[1])
         where["/".join(path.split("/")[:-1][:2]) or path] += int(n)
     print("   lines today: " + ", ".join("%s %d" % x for x in where.most_common(14)))
+    if hits:
+        first = git("grep", "-I", "-w", "-F", "-e", word, line[hits[0][0]]).splitlines()
+        print("   first in %s: %s" % (git("log", "-1", "--format=%cs", line[hits[0][0]]).strip(), " | ".join(" ".join(l.split(":", 1)[1].split())[:140] for l in first[:4])))
     for n, step, before, after in sorted(sums)[:5] + sorted(sums)[-2:]:
         print("   %s %s  %d -> %d  %s" % (git("log", "-1", "--format=%cs", line[step]).strip(), line[step][:12], before, after, git("log", "-1", "--format=%s", line[step]).strip()[:110]))
     if paths:
