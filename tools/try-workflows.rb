@@ -2,6 +2,7 @@
 # Reads the workflow files as GitHub does, and runs their steps on this computer. Nothing is copied by hand: what runs here is what stands there.
 #   ruby tools/try-workflows.rb --read             reads only: every expression, name, action, script and switched-off line (./check.sh machine)
 #   ruby tools/try-workflows.rb [FILE[.JOB] ...]   runs the last commit: check release pages measure, or one job of them, for example pages.site
+#   LEAVE="NAME OF A STEP" ...                     leaves this step out, for example one that has just been seen and takes long
 # Needs lab/python-stdnum.git, and for pages lab/sources/NAME.git of the projects in site/trial.json. The network is closed: git takes the copies
 # from lab/, and what belongs to GitHub (its actions, gh, rustup) is played by this file. Each step that could not run here is named at the end.
 require "yaml"; require "json"; require "fileutils"; require "open3"; require "shellwords"
@@ -151,7 +152,7 @@ def action(uses, with, dir, where)
   store = "#{PLACE}/artifacts"
   case uses.split("@")[0]
   when "actions/checkout"
-    system("git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", with.fetch("fetch-depth", 1).to_s, "file://#{ROOT}", "#{PLACE}/new") or return false
+    system("git", "-c", "advice.detachedHead=false", "clone", "-q", *(with["fetch-depth"] == 0 ? [] : ["--depth", with.fetch("fetch-depth", 1).to_s]), "file://#{ROOT}", "#{PLACE}/new") or return false
     FileUtils.cp_r("#{PLACE}/new/.", dir); FileUtils.rm_rf("#{PLACE}/new"); FileUtils.ln_s("#{PLACE}/target", "#{dir}/target") unless File.exist?("#{dir}/target"); true
   when "actions/upload-artifact"
     files = Dir.glob(with["path"], base: dir).map { |f| "#{dir}/#{f}" }; files = Dir.children(files[0]).map { |f| "#{files[0]}/#{f}" }.reject { |f| File.basename(f).start_with?(".") } if files.size == 1 && File.directory?(files[0])
@@ -179,7 +180,7 @@ def job(name, flow, id, job, row, needs, base, try)
   job["steps"].each_with_index do |s, i|
     what = "#{where}: #{s["name"] || s["uses"]&.split("@")&.first || "step #{i + 1}"}"
     unless yes?(s["if"], k) then steps[s["id"]] = { "outputs" => {}, "outcome" => "skipped" } if s["id"]; next end
-    if (why = NOT_HERE[s["name"]]) then note("NOT RUN", what, why); next end
+    if (why = NOT_HERE[s["name"]] || (ENV["LEAVE"] && ENV["LEAVE"] == s["name"] ? "left out by hand" : nil)) then note("NOT RUN", what, why); next end
     files = %w[GITHUB_OUTPUT GITHUB_ENV GITHUB_STEP_SUMMARY GITHUB_PATH].to_h { |f| [f, "#{PLACE}/temp/#{f}"] }; files.each_value { |f| File.write(f, "") }
     s2 = fill(s.reject { |x, _| x == "if" }, k); clean = ->(h) { (h || {}).to_h { |a, b| [a, b.nil? ? "" : b.to_s] } }; env = base.merge(clean[flow["env"]], clean[try[:env]], more, clean[job["env"]], clean[s2["env"]], files)
     File.open("#{PLACE}/log.txt", "a") { |f| f.puts "\n######## #{what}" }; begun = Time.now
