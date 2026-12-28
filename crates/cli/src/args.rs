@@ -11,6 +11,7 @@ grepback: type any word and see its life in a project
   grepback WORD [WORD] [WORD]     when it came, how often it was used, when it left
   grepback WORD --why             the change that took it out: the message, the last lines
   grepback OLD --to NEW           the old name beside the new one, and when the old one is gone
+  grepback WORD [WORD ...] --was  one short answer: is it here, was it here, why did it go
   grepback --new [WHEN]           what came for the first time and what went (default: 7d)
   grepback --page FILE.html       the whole history as one page, for any browser
 

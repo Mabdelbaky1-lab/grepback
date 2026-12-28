@@ -427,3 +427,104 @@ fn a_page_holds_no_password() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// `--was`: one short answer, and never more than was looked at.
+#[test]
+fn a_short_answer_says_only_what_is_known() {
+    let dir = small("was", "stays cache tmpName\n");
+    let put = |path: &str, text: &str| {
+        std::fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(path), text).unwrap();
+    };
+    let save = |title: &str| {
+        git(&dir, &["add", "-A"]);
+        git(&dir, &["commit", "-qm", title]);
+    };
+    put("a", "stays newName\n");
+    save("Remove the cache: it lost data\n\nMore words");
+    put("a", "stays newName cache\n");
+    save("Bring it back");
+    // On a branch: something that is thrown away again, and the reason why `newName` goes.
+    git(&dir, &["checkout", "-qb", "side"]);
+    put("b", "redisClient\n");
+    save("Try redis");
+    put("b", "nothing\n");
+    save("It was too slow");
+    put("a", "stays cache\n");
+    save("Drop newName, nobody used it");
+    git(&dir, &["checkout", "-q", "main"]);
+    git(&dir, &["merge", "-q", "--no-ff", "-m", "Merge pull request 12", "side"]);
+    put("vendor/x.c", "libOnly tmpName\n");
+    save("Copy a library");
+
+    let ask = |a: &[&str]| grepback(&dir, &[a, &["--was"]].concat());
+    let has = |a: &[&str], code: i32, parts: &[&str]| {
+        let (got, text) = ask(a);
+        assert_eq!(got, Some(code), "{a:?}: {text}");
+        assert!(text.trim_end().chars().count() <= 600, "{a:?}: {text}");
+        for p in parts {
+            assert!(text.contains(p), "{a:?} without {p}: {text}");
+        }
+        text
+    };
+    has(&["stays"], 0, &["stays: here now, 1 time, since "]);
+    has(
+        &["cache"],
+        0,
+        &["cache: here now", "taken out once", "Remove the cache: it lost data", "Bring it back", "--why"],
+    );
+    // The reason stands on the branch, not in the merge.
+    let text = has(&["newName"], 0, &["newName: gone since", "on a merged branch: \"Drop newName, nobody used it\""]);
+    assert!(!text.contains("pull request"), "{text}");
+    has(
+        &["tmpName"],
+        0,
+        &["gone since", "still stands in files that are not counted: 1 time, for example in vendor/x.c"],
+    );
+    has(&["redisClient"], 0, &["only tried on a side branch", "Try redis", "It was too slow", "--commits"]);
+    has(&["libOnly"], 0, &["only in files that are not counted: 1 time now", "vendor/x.c", "--left-out"]);
+    has(&["zebra"], 1, &["zebra: never here.", "on no merged branch"]);
+    has(&["zebra", "--only", "vendor"], 1, &["below these paths", "Only files below vendor were counted"]);
+    has(&["stays newName"], 0, &["\"stays newName\": gone since"]);
+    has(&["CACHE", "-i"], 0, &["here now"]);
+    // Three words are three answers; one that is known is enough.
+    let text = has(&["zebra", "stays", "newName"], 0, &["zebra: never", "\n\nstays: here", "\n\nnewName: gone"]);
+    assert!(!text.contains("example.com") && !text.contains("Sara"), "{text}");
+
+    let (code, json) = ask(&["newName", "redisClient", "cache", "--json"]);
+    assert_eq!(code, Some(0));
+    for part in [
+        "\"word\":\"newName\",\"status\":\"gone\",\"now\":0,\"came\":{\"commit\":",
+        "\"why\":\"Drop newName, nobody used it\",\"why_commit\":\"",
+        "\"status\":\"only_on_branches\",\"now\":0,\"came\":null,\"gone\":null,\"why\":null",
+        "\"on_branches\":{\"came\":{",
+        "\"word\":\"cache\",\"status\":\"there\",\"now\":1",
+        "\"gone\":null,\"why\":null,\"why_commit\":null,\"came_back\":1,\"came_in_the_same_change\":[]",
+        "\"text\":\"newName: gone since",
+    ] {
+        assert!(json.contains(part), "without {part}: {json}");
+    }
+
+    // Very long names do not make a long answer.
+    let long = "x".repeat(99);
+    let deep = format!("vendor/{}/{}.c", "d".repeat(120), "f".repeat(120));
+    put("c", &format!("{long}\n"));
+    put(&deep, &format!("{long}\n"));
+    save(&"wordy ".repeat(60));
+    put("c", &format!("{}\n", format!("{} ", "y".repeat(99)).repeat(9)));
+    save(&"title ".repeat(60));
+    has(&[&long, "--only", &"o".repeat(200)], 1, &[]);
+    has(&[&long], 0, &["gone since", "still stands"]);
+
+    // A copy that was cut off: nobody may say "never" or "since".
+    let cut = dir.with_extension("cut");
+    let _ = std::fs::remove_dir_all(&cut);
+    git(&dir, &["clone", "-q", "--depth", "2", &format!("file://{}", dir.display()), cut.to_str().unwrap()]);
+    let (code, text) = grepback(&cut, &["zebra", "stays", "--was"]);
+    assert_eq!(code, Some(0));
+    assert!(text.contains("zebra: not in this copy, which holds only the newest 2 changes"), "{text}");
+    assert!(text.contains("stays: here now, 1 time, older than this copy.") && !text.contains("never"), "{text}");
+    for d in [dir, cut] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
