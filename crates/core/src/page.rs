@@ -25,8 +25,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const MAGIC: &[u8; 16] = b"grepback page 2\n";
 pub const FORM: i64 = 2;
-/// Bytes of a block before it is squeezed.
+/// Bytes of a block before it is squeezed. In parts a word waits for its whole block, also on a phone network, so they are
+/// smaller there.
 const BLOCK: usize = 48 << 10;
+const PART_BLOCK: usize = 24 << 10;
 const STEPS: usize = 256;
 /// Bytes of a file of a page in parts. The steps are loaded all together, so their files may be larger.
 const FILE: usize = 256 << 10;
@@ -78,8 +80,8 @@ struct Page {
     min_peak: usize,
 }
 
-/// `versions`: also what came and what went since each of the newest versions.
-fn gather(l: &List, o: &Options, p: &Progress, versions: bool) -> Result<Page, Error> {
+/// `parts`: smaller blocks, and what came and what went since each of the newest versions.
+fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Error> {
     let dates = l.dates();
     // One piece is easier to read than many. A cut one is made whole, too.
     let temp = l.folder.join(format!("{}.half", crate::list::new_name()));
@@ -169,10 +171,11 @@ fn gather(l: &List, o: &Options, p: &Progress, versions: bool) -> Result<Page, E
     let still = still.collect();
 
     let steps = step_blocks(l, &dates, (!o.public).then_some(&people), p)?;
-    let newest = if versions { &tags[tags.len().saturating_sub(VERSIONS)..] } else { &[] };
+    let newest = if parts { &tags[tags.len().saturating_sub(VERSIONS)..] } else { &[] };
+    let block = if parts { PART_BLOCK } else { BLOCK };
     let mut min_peak = 1;
     loop {
-        let words = word_blocks(s, files.as_ref(), &people, min_peak, newest, p)?;
+        let words = word_blocks(s, files.as_ref(), &people, min_peak, newest, block, p)?;
         let size = words.blocks.iter().map(|b| b.1.len()).sum::<usize>() + steps.iter().map(Vec::len).sum::<usize>();
         if size > o.most && min_peak < 1 << 20 {
             // Half as many words need roughly half the room.
@@ -370,7 +373,7 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
     let one = |w: &String| more(x.still.get_key_value(w).into_iter(), last.get(w).copied().into_iter()).len();
     for (k, (_, w)) in names.iter().enumerate() {
         size += one(w);
-        if size > BLOCK || k + 1 == names.len() {
+        if size > PART_BLOCK || k + 1 == names.len() {
             groups.push(&names[from..=k]);
             (from, size) = (k + 1, 0);
         }
@@ -506,6 +509,7 @@ fn word_blocks(
     people: &People,
     min_peak: usize,
     versions: &[(u32, String)],
+    block: usize,
     p: &Progress,
 ) -> Result<Words, Error> {
     p.start("making the page", s.blocks().div_ceil(64));
@@ -544,7 +548,7 @@ fn word_blocks(
     let mut size = 0;
     for (k, (a, b)) in all.iter().enumerate() {
         size += a.len() / 2 + b.len() + 2;
-        if size > BLOCK {
+        if size > block {
             cuts.push(k + 1);
             size = 0;
         }

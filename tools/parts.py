@@ -83,7 +83,7 @@ def since(tags, words):
         out.append([step, name, sorted(came, key=order)[:18], len(came), sorted(gone, key=order)[:18], len(gone)])
     return out
 
-def make(page, folder, block=48 << 10, room=256 << 10):
+def make(page, folder, block=24 << 10, room=256 << 10):
     head, words, steps, last = read_page(page)
     files, data = [], []
     def store(letter, blocks, most):
@@ -138,6 +138,8 @@ def compare(page, folder):
     same("what came and went since a version", since(one[0]["tags"], all_words), parts[0]["since"])
     on_disk = {f for f in os.listdir(folder) if f.endswith(".bin")}
     same("the files", {f + ".bin" for f in parts[0]["files"]}, on_disk)
+    # The blocks of the parts are cut at 24 KB, so that the first picture of a large project stays small on a phone network.
+    if any(len(b) > 40 << 10 for b in parts[1]): bad.append("too large before squeezing: a block of words")
     limit = {"s": 1 << 20, "w": 256 << 10, "l": 256 << 10}
     for f in on_disk:
         blocks = sum(1 for k in ("word_blocks", "step_blocks", "last_blocks") for x in parts[0][k] if parts[0]["files"][x[-3]] + ".bin" == f)
@@ -150,5 +152,5 @@ if __name__ == "__main__":
     for name in ("--block", "--file"):
         if name in a: k = a.index(name); size[name] = int(a[k + 1]); del a[k:k + 2]
     if len(a) != 3 or a[0] not in ("make", "compare"): sys.exit(__doc__)
-    if a[0] == "make": make(a[1], a[2], size.get("--block", 48 << 10), size.get("--file", 256 << 10))
+    if a[0] == "make": make(a[1], a[2], size.get("--block", 24 << 10), size.get("--file", 256 << 10))
     else: compare(a[1], a[2])
