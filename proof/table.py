@@ -39,6 +39,11 @@ says("isdigit --at-most 8", ["isdigit", "--at-most", "8"], "ok isdigit: 8 now, 8
 says("zebra", ["zebra"], "zebra was never here.", "and on no merged branch", code=1)
 same("zebra: the word for it", word("zebra")["status"], "never")
 says("Serviços --why", ["Serviços", "--why"], "Taken out 3 times, the last time with", "Came back with")
+says("Boston --was", ["Boston", "--was"], "Boston: gone since 3 May 2026. Here from 23 Jul 2010, at most 526 times.", 'Taken out by 5d4ad17: "Update LGPL to latest 2.1 version"', "not counted: 3 times, for example in stdnum/oui.dat")
+says("Serviços --was", ["Serviços", "--was"], "here now, 2 times", "taken out 3 times, last on 14 Oct 2018 by a68f3ca", "Back since 3 Oct 2021 with d5cba0a")
+says("zebra --was", ["zebra", "--was"], "zebra: never here. Not in any text file of any change, and on no merged branch.", code=1)
+w = told("Boston", "nosetests", "zebra", "Shenzhen", "--was")["words"]
+same("--was as fields", [(x["status"], x["why_commit"] and x["why_commit"][:7], len(x["text"]) <= 600) for x in w], [("gone", "5d4ad17", True), ("gone", "8a28e38", True), ("never", None, True), ("only_in_uncounted", None, True)])
 f = told("--left-out")["files"]
 same("--left-out", (len(f), sum(1 for x in f if x["now"])), (4, 3))
 with tempfile.TemporaryDirectory() as t:

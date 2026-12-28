@@ -81,6 +81,13 @@ impl Store {
     pub fn packs(&self) -> &[Pack] {
         &self.packs
     }
+    /// A number to sort by: the order in which objects lie on the disk. Single files come last.
+    pub fn order(&self, p: Place) -> (u32, u64) {
+        match p {
+            Place::Packed(pack, at) => (pack, self.packs[pack as usize].place(at as usize)),
+            Place::Loose(k) => (u32::MAX, k as u64),
+        }
+    }
     pub fn loose_count(&self) -> usize {
         self.loose.len()
     }

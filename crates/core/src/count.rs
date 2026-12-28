@@ -55,7 +55,7 @@ impl Words {
         &self.text[from as usize..self.ends[n as usize] as usize]
     }
     #[inline]
-    fn number(&mut self, w: &[u8]) -> u32 {
+    pub(crate) fn number(&mut self, w: &[u8]) -> u32 {
         if self.ends.len() * 2 >= self.table.len() {
             self.grow();
         }
@@ -242,10 +242,7 @@ pub fn count(store: &Store, walked: Walked, task: Task, p: &Progress) -> Result<
         }
     }
     // In the order of the pack file, so that neighbours are read one after the other.
-    roots.sort_by_cached_key(|&k| match nodes[k as usize].place {
-        Place::Packed(pack, at) => (pack, store.packs()[pack as usize].place(at as usize)),
-        Place::Loose(k) => (u32::MAX, k as u64),
-    });
+    roots.sort_by_cached_key(|&k| store.order(nodes[k as usize].place));
     for k in 1..first.len() {
         first[k] += first[k - 1];
     }
