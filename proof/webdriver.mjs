@@ -23,6 +23,8 @@ console.log(`${made.capabilities.browserName} ${made.capabilities.browserVersion
 let bad = 0, looks = 0; const ok = (what, yes, seen) => { looks++; console.log((yes ? 'ok     ' : 'WRONG  ') + what + (yes ? '' : ': ' + JSON.stringify(seen))); if (!yes) bad++ };
 const js = (script, ...a) => call('POST', '/execute/sync', { script: 'return (' + script + ')', args: a });
 const el = async css => (await call('POST', '/element', { using: 'css selector', value: css }))[NAME];
+// Empties the field first: a click into a word that is chosen already only puts the cursor between its letters.
+const write = async (css, text) => { await call('POST', `/element/${await el(css)}/clear`); await type(css, text) };
 const click = async css => { await call('POST', `/element/${await el(css)}/click`); await sleep(400) };
 const type = async (css, text) => { await call('POST', `/element/${await el(css)}/value`, { text }); await sleep(600) };
 const text = css => js('(document.querySelector(arguments[0])||{}).textContent', css);
@@ -36,9 +38,9 @@ const s = await serve(path.dirname(path.resolve(page))), at = s.address + path.b
 try {
   await size(1280, 900); await open(at + '?lang=en');
   await story('the words are unpacked, and the first one is told', /^Boston was here for 15 years and 9 months, at most 526 times/); await picture('start');
-  await click(field); await type(field, 'donwl'); await story('half a word shows the whole one', /No whole word is written like that.*donwload/);
+  await write(field, 'donwl'); await story('half a word shows the whole one', /No whole word is written like that.*donwload/);
   await type(field, '\uE004'); await story('Tab takes it', /^donwload was here for 10 years/);
-  await click(field); await type(field, 'zebra'); await story('it does not say never', /^zebra was not found in the files that this page counts/);
+  await write(field, 'zebra'); await story('it does not say never', /^zebra was not found in the files that this page counts/);
   ok('the word stands in the address', /#w=zebra$/.test(await js('location.href')), await js('location.href'));
   await open(at + '?lang=en&x=1#w=isdigit&w=isdigits&gone='); await story('two words and no date', /No date: it is becoming more/); await picture('two');
   ok('the shape is drawn', await js("document.querySelectorAll('.ground path').length") >= 2, 0);
@@ -47,7 +49,7 @@ try {
   await size(500, 860); await open(at + '?lang=ar&x=3'); await picture('small-arabic'); ok('a small window shows the pen in the field', await js("getComputedStyle(document.querySelector('.pen')).display") === 'block', 0);
   if (site) {
     s2 = await serve(site); const first = JSON.parse(fs.readFileSync(path.join(site, 'site.json'))).projects[0]; await size(1280, 900);
-    for (const lang of ['', 'ar/']) { await open(`${s2.address}${first.name}/${lang}`); await seen('the page in parts tells a story ' + lang, /\S.{20}/s, () => text('#story')); await click(field); await type(field, first.words.at(-1)); await seen('a typed word ' + lang, new RegExp(first.words.at(-1).replace(/[^\p{L}\p{N}_]/gu, '.')), () => text('#story')); await picture('parts-' + (lang ? 'ar' : 'en')) }
+    for (const lang of ['', 'ar/']) { await open(`${s2.address}${first.name}/${lang}`); await seen('the page in parts tells a story ' + lang, /\S.{20}/s, () => text('#story')); await write(field, first.words.at(-1)); await seen('a typed word ' + lang, new RegExp(first.words.at(-1).replace(/[^\p{L}\p{N}_]/gu, '.')), () => text('#story')); await picture('parts-' + (lang ? 'ar' : 'en')) }
     ok('every file came', !s2.asked.some(a => a[0] >= 400 && !/favicon|apple-touch/.test(a[1])), s2.asked.filter(a => a[0] >= 400));
   }
 } catch (e) { ok('no step broke off', false, e.message) }

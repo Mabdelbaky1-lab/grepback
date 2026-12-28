@@ -6,8 +6,11 @@ resolver = "2"
 version = "1.0.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/Mabdelbaky1-lab/grepback"
 publish = false
+
+# Read by the action (action/run.sh): there it finds the ready programs of its own version.
+[workspace.metadata]
+repository = "https://github.com/Mabdelbaky1-lab/grepback"
 
 [workspace.lints.clippy]
 # `as_chunks` is young. Older Rust shall build this, too.

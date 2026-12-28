@@ -9,7 +9,8 @@ ROOT = File.expand_path("..", __dir__); FLOWS = %w[check release pages measure];
 # What is tried: the rows of a matrix that fit to this Mac, the event, and the inputs. `browser: trial` is proof/driver.mjs in place of a real driver.
 TRY = {
   "check" => { rows: { "program" => [{ "computer" => "macos-15", "crlf" => "true" }], "browsers" => [{ "computer" => "ubuntu-24.04", "browser" => "chrome" }, { "computer" => "macos-15", "browser" => "trial" }] } },
-  "release" => { rows: { "build" => [{ "target" => "aarch64-apple-darwin", "computer" => "macos-15" }] }, ref: "tag" },
+  # A tag needs a day in CHANGELOG.md, and the draft needs five programs: the day and four copies of the one program are invented here.
+  "release" => { rows: { "build" => [{ "target" => "aarch64-apple-darwin", "computer" => "macos-15" }] }, ref: "tag", day: true, copies: %w[x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-msvc] },
   "pages" => { inputs: { "projects" => "", "publish" => true }, env: { "PROJECTS" => "site/trial.json", "LAST" => "none" } },
   "measure" => { inputs: { "projects" => "" } },
 }
@@ -190,6 +191,7 @@ def job(name, flow, id, job, row, needs, base, try)
     out = pairs(files["GITHUB_OUTPUT"]); more.merge!(pairs(files["GITHUB_ENV"])); sum = File.read(files["GITHUB_STEP_SUMMARY"]); File.open("#{PLACE}/summary.md", "a") { |f| f.puts sum } unless sum.empty?
     out["page_url"] = "https://example.org/" if s["uses"].to_s.start_with?("actions/deploy-pages")
     if s["id"] then steps[s["id"]] = { "outputs" => Hash.new("").merge(out), "outcome" => ok ? "success" : "failure", "conclusion" => ok || s["continue-on-error"] ? "success" : "failure" } end
+    if try[:day] && s["uses"].to_s.start_with?("actions/checkout") then log = "#{dir}/CHANGELOG.md"; File.write(log, File.read(log).sub(/^(## [\d.]+) \(not released yet\)/, '\1 (2027-01-04)')) end
     note(ok ? "ok" : s["continue-on-error"] ? "allowed" : "FAILED", what, "", Time.now - begun)
     unless ok || s["continue-on-error"] then k[:now]["success"] = false; k[:now]["failure"] = true; puts File.readlines("#{PLACE}/log.txt").last(25).map { |l| "    #{l}" } end
   end
@@ -204,6 +206,7 @@ def run(asked)
       k = known(flow, id, j, {}, {}, inputs(flow, try[:inputs] || {}), needs, "branch"); all = (try[:rows] || {})[id]
       all ||= j.dig("strategy", "matrix").then { |m| m.nil? ? [{}] : m["include"] || m.flat_map { |n, v| fill(v, k).map { |x| { n => x } } } }
       results = all.map { |row| job(name, flow, id, j, row, needs, base, try) }; r = results.map(&:first)
+      if id == "build" && try[:copies] && (one = Dir["#{PLACE}/artifacts/program-*/*"].first) then try[:copies].each { |t| d = "#{PLACE}/artifacts/program-#{t}"; FileUtils.mkdir_p(d); FileUtils.cp(one, "#{d}/#{File.basename(one).sub(/aarch64-apple-darwin/, t)}") } end
       needs[id] = { "result" => r.include?("failure") ? "failure" : r.uniq == ["skipped"] ? "skipped" : "success", "outputs" => results.last[1] }
       $failed ||= r.include?("failure"); left = rows(j) - all; note("NOT RUN", "#{name}.#{id}", "for #{left.map { |x| x.values.join(" ") }.join("; ")}") if (try[:rows] || {})[id] && left.any?
     end

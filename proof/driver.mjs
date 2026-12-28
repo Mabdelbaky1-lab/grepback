@@ -16,12 +16,13 @@ const todo = {
 };
 const server = http.createServer(async (q, r) => {
   let text = ''; for await (const d of q) text += d;
-  const what = q.method + ' ' + q.url.slice(1), part = /^POST session\/one\/element\/(\d+)\/(click|value)$/.exec(what);
+  const what = q.method + ' ' + q.url.slice(1), part = /^POST session\/one\/element\/(\d+)\/(click|value|clear)$/.exec(what);
   const say = (code, value) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify({ value })) };
   try {
     const body = text ? JSON.parse(text) : {};
     if (what === 'GET status') return say(200, { ready: true });
     if (part?.[2] === 'click') { await click(part[1]); return say(200, null) }
+    if (part?.[2] === 'clear') { await c.js(`(e=>{e.focus();e.value='';e.blur()})(${find(part[1])})`); return say(200, null) }
     if (part) { await c.js(`document.activeElement===${find(part[1])}||(${find(part[1])}.focus(),1)`); for (const x of body.text) { const k = KEYS[x]; if (k) { await c.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k[0], code: k[0], windowsVirtualKeyCode: k[1] }); await c.call('Input.dispatchKeyEvent', { type: 'keyUp', key: k[0], code: k[0], windowsVirtualKeyCode: k[1] }) } else { await c.call('Input.dispatchKeyEvent', { type: 'keyDown', text: x, key: x, unmodifiedText: x }); await c.call('Input.dispatchKeyEvent', { type: 'keyUp', key: x }) } await sleep(10) } return say(200, null) }
     if (!todo[what]) return say(404, { error: 'unknown command', message: what, stacktrace: '' });
     say(200, (await todo[what](body)) ?? null);
