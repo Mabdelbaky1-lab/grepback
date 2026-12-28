@@ -47,7 +47,8 @@ async function page(p, pages) {
   const git = path.join(sources, p.name + '.git'), done = path.resolve(pages, p.name), made = path.join(work, p.name), one = path.join(work, p.name + '.html');
   if (fs.existsSync(done)) stop(done + ' is there already');
   fs.rmSync(made, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true }); fs.mkdirSync(sources, { recursive: true });
-  if (!fs.existsSync(git)) run('git', ['clone', '-q', '--bare', '--single-branch', p.url, git]);
+  // The main line, and all versions: many projects make theirs on a branch beside it, and those tags do not come by themselves.
+  if (!fs.existsSync(git)) { run('git', ['clone', '-q', '--bare', '--single-branch', p.url, git]); run('git', ['-C', git, 'fetch', '-q', '--tags', p.url]) }
   const not = p.not.flatMap(x => ['--not', x]), tales = lines(p), tsv = at('samples', p.name + '.tsv');
   const options = [...not, '--public', '--licence', p.licence, '--title', p.title, '--url', p.url, ...(tales.length ? ['--tales', tsv] : []), ...p.start.flatMap(w => [w])];
   // The same page twice: in parts for the web, and as one file, whose numbers are compared with the list and with git.

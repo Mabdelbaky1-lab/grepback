@@ -19,6 +19,7 @@ use crate::json::Json;
 use crate::list::List;
 use crate::people::People;
 use crate::story::{self, Files, Last, Tale, Tales};
+use crate::version::{self, Version};
 use crate::walk::branches;
 use crate::{day, each, pack, secret, words, Error, Progress};
 use grepback_git::hash::sha256;
@@ -70,7 +71,7 @@ pub fn key(w: &str) -> Vec<u8> {
 struct Page {
     words: Words,
     steps: Vec<Vec<u8>>,
-    tags: Vec<(u32, String)>,
+    versions: Vec<Version>,
     start: Vec<String>,
     tales: Vec<Tale>,
     /// Words that are gone, but still stand in files that are not counted: how often, and where most of them.
@@ -111,7 +112,7 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
     let mut looks: Vec<u32> = if tags.is_empty() {
         (1..24).map(|k| (last as u64 * k / 24) as u32).collect()
     } else {
-        (0..23).map(|k| tags[tags.len() * k / 23].0).collect()
+        (0..23).map(|k| tags[tags.len() * k / 23].step).collect()
     };
     looks.push(last);
     looks.sort_unstable();
@@ -182,7 +183,8 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
         !whole || all.iter().any(|b| !main.contains(&b.1))
     };
     let steps = step_blocks(l, &dates, (!o.public).then_some(&people), p)?;
-    let newest = if parts { &tags[tags.len().saturating_sub(VERSIONS)..] } else { &[] };
+    let versions = version::best(&tags);
+    let newest = if parts { &versions[versions.len().saturating_sub(VERSIONS)..] } else { &[] };
     let block = if parts { PART_BLOCK } else { BLOCK };
     let mut min_peak = 1;
     loop {
@@ -194,7 +196,7 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
             continue;
         }
         let last = t.last;
-        return Ok(Page { words, steps, tags, start, tales, still, whole, last, min_peak, unmerged });
+        return Ok(Page { words, steps, versions, start, tales, still, whole, last, min_peak, unmerged });
     }
 }
 
@@ -248,9 +250,12 @@ fn head(j: &mut Json, x: &Page, l: &List, o: &Options) {
         }
     });
     j.key("tags").list(|j| {
-        for (step, name) in &x.tags {
+        for v in &x.versions {
             j.list(|j| {
-                j.number(*step as i64).text(name);
+                j.number(v.step as i64).text(&v.name);
+                if v.beside {
+                    j.number(1);
+                }
             });
         }
     });
@@ -437,10 +442,10 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
         });
         j.key("last_blocks").list(|j| groups.iter().zip(&lines).for_each(|(g, x)| found(j, &g[0].0, x)));
         j.key("since").list(|j| {
-            let newest = &x.tags[x.tags.len() - x.words.since.len()..];
-            for ((step, name), [came, gone]) in newest.iter().zip(&x.words.since) {
+            let newest = &x.versions[x.versions.len() - x.words.since.len()..];
+            for (v, [came, gone]) in newest.iter().zip(&x.words.since) {
                 j.list(|j| {
-                    j.number(*step as i64).text(name);
+                    j.number(v.step as i64).text(&v.name);
                     for (list, all) in [came, gone] {
                         j.list(|j| {
                             for (w, n, files) in list {
@@ -450,6 +455,9 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
                             }
                         });
                         j.number(*all as i64);
+                    }
+                    if v.beside {
+                        j.number(1);
                     }
                 });
             }
@@ -499,11 +507,11 @@ struct News {
     of: u32,
 }
 impl News {
-    fn of(word: &str, files: u32, hits: &[(u32, i64)], tags: &[(u32, String)]) -> Option<News> {
+    fn of(word: &str, files: u32, hits: &[(u32, i64)], versions: &[Version]) -> Option<News> {
         let (first, last) = (hits.first()?, hits.last()?);
         let now: i64 = hits.iter().map(|h| h.1).sum();
         let new = |step: u32| if now > 0 { first.0 > step } else { first.0 <= step && step < last.0 };
-        let of = tags.iter().enumerate().filter(|(_, t)| new(t.0)).fold(0, |a, (k, _)| a | 1 << k);
+        let of = versions.iter().enumerate().filter(|(_, v)| new(v.step)).fold(0, |a, (k, _)| a | 1 << k);
         let short = || word.encode_utf16().count() <= 28;
         let n = if now > 0 { now } else { -last.1 };
         (of > 0 && files > 0 && short()).then(|| News { word: word.into(), files, n, gone: now <= 0, of })
@@ -522,7 +530,7 @@ fn word_blocks(
     files: Option<&Files>,
     people: &People,
     min_peak: usize,
-    versions: &[(u32, String)],
+    versions: &[Version],
     block: usize,
     p: &Progress,
 ) -> Result<Words, Error> {

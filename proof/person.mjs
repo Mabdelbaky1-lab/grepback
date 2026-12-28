@@ -70,6 +70,8 @@ if (small) {
   await at('left', '#w=caf%C3%A9'); ok('the same letters in other signs', /written with other signs/.test(await story()), await story());
   await at('branch', '#w=bar'); ok('on a branch: not "never"', !/never/.test(await story()) && /side branches/.test(await side()), await side());
   await at('open', '#w=waiting'); ok('on a branch that is not merged: not "never"', !/never/.test(await story()) && /branches that are not merged/.test(await side()), await side());
+  await at('beside', ''); { const o = await js("[...document.querySelectorAll('#since-sel option')].map(x=>x.textContent)"); ok('one version for each branch, finished ones only, and an honest date', JSON.stringify(o) === '["2.0  (its branch began in June 2024)","1.0  (January 2024)"]', o);
+    await js("(()=>{const s=document.querySelector('#since-sel');s.selectedIndex=0;s.dispatchEvent(new Event('change'))})()"); const w = await js("document.getElementById('new').innerText"); ok('new since the branch began', /laterName/.test(w) && !/early/.test(w), w) }
   await at('names', '#w=comesAndGoes'); ok('it came back nine times', /left and came back 9 times/.test(await story()), await story()); await shot('names-back');
   const long = 'aVeryLongNameThatSomebodyReallyWrote'.repeat(2) + 'AndItGoesOnUntilOneHundred'; await at('names', '#w=' + long); ok('the longest name', /^aVeryLongNameThatSom….* was here one time only, for 4 years/.test(await story()), await story()); await shot('names-long');
   await at('names', '#w=pairOne&w=pairTwo'); ok('two that go together', /go together/.test(await story()), await story()); await shot('names-pair');

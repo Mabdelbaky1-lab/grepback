@@ -18,6 +18,7 @@ a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--b);outline-offset:3px;border-radius:3px}
 button{font:inherit;color:inherit}
 bdi.w{font-weight:750;font-variant-ligatures:none;overflow-wrap:anywhere}
+bdi.code{overflow-wrap:anywhere}
 .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-variant-ligatures:none}
 .lead{margin:0;padding:0 var(--edge);font-size:18px;font-weight:400;color:var(--soft);letter-spacing:0;line-height:1.4}
 .skip{position:absolute;inset-inline-start:-999px}.skip:focus{inset-inline-start:12px;top:12px;background:var(--surface);z-index:9;padding:8px 12px}

@@ -97,6 +97,7 @@ last.mail,"Mail addresses, full names of the authors and what looks like a passw
 look,Words with a story,كلمات لها قصة,heading
 since,What came and what went,ما الذي ظهر وما الذي اختفى,heading
 since.from,Since version,منذ الإصدار,choice above the two lists
+since.branch,its branch began in {d},بدأ فرعه في {d},"behind the name of a version, when it was made on a branch beside the main line"
 since.new,Here for the first time,ظهرت لأول مرة,list
 since.gone,Gone,اختفت,list
 since.no,Nothing.,لا شيء.,list is empty

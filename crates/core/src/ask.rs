@@ -6,6 +6,7 @@ use crate::list::List;
 use crate::skip::{Left, Reason, HEAD};
 use crate::stay::{by_content, count_stays};
 use crate::story::Still;
+use crate::version::Version;
 use crate::walk::{all_commits, commits_from, walk, Line, Reached, Step};
 use crate::words::{self, is_tight, is_word_char, Needle, LONGEST};
 pub use crate::words::{parts, How};
@@ -467,8 +468,8 @@ impl List {
         Ok(list.into_iter().take(most).map(|x| x.0).collect())
     }
 
-    /// The versions, with the step of the main line at which each one stands or from which its branch went off.
-    pub fn tags(&self) -> Result<Vec<(u32, String)>, Error> {
+    /// All tags, with the step of the main line at which each one stands or from which its branch went off.
+    pub fn tags(&self) -> Result<Vec<Version>, Error> {
         let ours: HashMap<Oid, u32> = (0..self.steps()).map(|k| (self.id(k), k as u32)).collect();
         let mut r = self.repo.reader(1 << 22)?;
         let mut out = vec![];
@@ -476,9 +477,9 @@ impl List {
             let Some(short) = name.strip_prefix("refs/tags/") else { continue };
             // A tag can name a file or a folder, too. That is no version.
             let Ok(mut id) = self.repo.resolve(&name) else { continue };
-            for _ in 0..5000 {
-                if let Some(&k) = ours.get(&id) {
-                    out.push((k, secret::line(short)));
+            for back in 0..5000 {
+                if let Some(&step) = ours.get(&id) {
+                    out.push(Version { step, beside: back > 0, name: secret::line(short) });
                     break;
                 }
                 match self.repo.commit(&mut r, &id)?.parents.first() {

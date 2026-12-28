@@ -24,6 +24,7 @@ pub mod secret;
 pub mod skip;
 pub mod stay;
 pub mod story;
+pub mod version;
 pub mod walk;
 pub mod words;
 

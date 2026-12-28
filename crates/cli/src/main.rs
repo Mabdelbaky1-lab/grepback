@@ -869,7 +869,15 @@ fn news(l: &List, dates: &[i64], a: &Args, p: &Progress, paint: &Paint, out: &mu
     let from = match given {
         Some((d, true)) => format!("{}, {}", draw::date(d), ago(what)),
         Some((d, false)) => draw::date(d),
-        None => format!("{what} ({})", draw::date(dates[since.saturating_sub(1) as usize])),
+        None => {
+            let at = since.saturating_sub(1) as usize;
+            let day = draw::date(dates[at]);
+            // Many projects make their versions on a branch beside the main line. Counted is from where it went off.
+            match l.repo.resolve(what) {
+                Ok(id) if id != l.id(at) => format!("{what} (its branch began on {day})"),
+                _ => format!("{what} ({day})"),
+            }
+        }
     };
     let mut new = l.new_words(since, p)?;
     let mut gone = l.gone_words(since, p)?;
