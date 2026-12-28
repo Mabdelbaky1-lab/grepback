@@ -1,0 +1,5 @@
+93d829d5e663a494fffb25b6fcfafee2a2e81706172a0f905525e956528aa716  grepback-1.0.0-aarch64-apple-darwin.tar.gz
+92ddfa9dcf9fe9d52b5093fb0e1ae9aed13c6f79380243512daae873ab1db7cf  grepback-1.0.0-aarch64-unknown-linux-musl.tar.gz
+6727894ddf4b0d7c36be0caf014bb8c389648baaeeeffb766c0913ebd1a63451  grepback-1.0.0-x86_64-apple-darwin.tar.gz
+7ec2cdbdba06078e26ce0165205593735ec2271b35f583942d86e3df43c2b4bc  grepback-1.0.0-x86_64-pc-windows-msvc.zip
+32df90706d6013d3aa1287fed15150fe1eb252ea1334567f287ff8c237cf99c8  grepback-1.0.0-x86_64-unknown-linux-musl.tar.gz
