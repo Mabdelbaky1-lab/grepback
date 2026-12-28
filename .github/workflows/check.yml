@@ -53,6 +53,8 @@ jobs:
           export XDG_CACHE_HOME="$PWD/lab/cache"
           target/release/grepback -C lab/python-stdnum.git --tip eca9f52222a97270f7774092e6a7765f6e92eaf1 Boston | tee lab/say.txt
           grep -qF "Gone 3 May 2026, 526 to 0" lab/say.txt
+      - name: The way of the action from a release to its answer, with the tools of this system
+        run: bash proof/fetch.sh target/release/grepback
       - name: The action, with a word that is gone
         id: gone
         uses: ./

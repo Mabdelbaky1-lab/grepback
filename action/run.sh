@@ -78,10 +78,7 @@ if [ -z "$program" ]; then
   want="$(sed -n "s/^\\([0-9a-f]\\{64\\}\\)  $name\$/\\1/p" "$temp/sums" | head -1)"; is="$(sum "$temp/$name")"
   [ -n "$want" ] || fail "The list of checksums does not name $name, so it is not run."
   [ "$want" = "$is" ] || fail "The checksum of $name is wrong, so it is not run. Wanted $want, got $is"
-  case "$name" in
-    *.zip) unzip -q "$temp/$name" -d "$temp/out" ;;
-    *) mkdir "$temp/out" && tar -xzf "$temp/$name" -C "$temp/out" ;;
-  esac || fail "$name could not be unpacked."
+  . "$here/action/unpack.sh"; unpack "$temp/$name" "$temp/out" || fail "$name could not be unpacked."
   program="$(find "$temp/out" -type f \( -name grepback -o -name grepback.exe \) | head -1)"
   [ -n "$program" ] || fail "There is no program in $name."
 fi
