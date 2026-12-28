@@ -18,6 +18,7 @@ await shot('01-start');
 await type('http'); ok('typing takes the place of the old word', /^http came on/.test(await story()), await story()); await shot('02-typed');
 ok('the word stands in the address', (await hash()) === '#w=http', await hash());
 await click(button('Put another word beside it')); await type('https'); ok('two words', /http is here 5\d times, https 1,\d\d\d times/.test(await story()), await story()); await shot('03-two-words');
+await click("document.querySelectorAll('.field input')[1]"); await type('isdigi'); ok('half a word beside a whole one', /No whole word is written like that.*isdigit/.test(await story()), await story());
 await click("document.querySelectorAll('.drop')[1]"); await click("document.querySelector('.field input')"); await type('donwl');
 ok('half a word shows the whole one in a pale tone', /No whole word is written like that.*donwload/.test(await story()), await story()); await shot('04-half-a-word');
 await key('Tab'); await sleep(300); ok('Tab takes it', /^donwload was here for 10 years/.test(await story()), await story()); await shot('05-taken');
@@ -61,6 +62,7 @@ if (small) {
   await at('left', '#w=sunshine4867'); ok('a password: not "never"', /cannot say/.test(await story()), await story());
   await at('left', '#w=caf%C3%A9'); ok('the same letters in other signs', /written with other signs/.test(await story()), await story());
   await at('branch', '#w=bar'); ok('on a branch: not "never"', !/never/.test(await story()) && /side branches/.test(await side()), await side());
+  await at('open', '#w=waiting'); ok('on a branch that is not merged: not "never"', !/never/.test(await story()) && /branches that are not merged/.test(await side()), await side());
   await at('names', '#w=comesAndGoes'); ok('it came back nine times', /left and came back 9 times/.test(await story()), await story()); await shot('names-back');
   const long = 'aVeryLongNameThatSomebodyReallyWrote'.repeat(2) + 'AndItGoesOnUntilOneHundred'; await at('names', '#w=' + long); ok('the longest name', /^aVeryLongNameThatSom….* was here one time only, for 4 years/.test(await story()), await story()); await shot('names-long');
   await at('names', '#w=pairOne&w=pairTwo'); ok('two that go together', /go together/.test(await story()), await story()); await shot('names-pair');

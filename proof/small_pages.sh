@@ -19,6 +19,8 @@ new future; echo hello > a; save 2020-01-01T10:00:00Z one; echo "hello later" > 
 # Left out, on a branch, a password, other signs for the same letters.
 new left; mkdir vendor; echo libfoo > vendor/x.c; printf 'cafe\xcc\x81\npassword: sunshine4867\n' > a; save 2020-01-01T10:00:00Z one; rm -r vendor; save 2021-01-01T10:00:00Z two; page left
 new branch; echo hello > a; save 2020-01-01T10:00:00Z one; git checkout -q -b side; echo bar > b; save 2020-01-02T10:00:00Z "add bar"; rm b; echo c > c; save 2020-01-03T10:00:00Z "bar was too slow"; git checkout -q main; GIT_COMMITTER_DATE=2020-01-04T10:00:00Z git merge -q --no-ff -m "Merge side" side; page branch hello
+# Nothing left out and nothing merged, but a branch that is still open: no "never" either.
+new open; echo hello > a; save 2020-01-01T10:00:00Z one; git checkout -q -b side; echo waiting > b; save 2020-01-02T10:00:00Z "add waiting"; git checkout -q main; echo "hello hello" > a; save 2020-01-03T10:00:00Z two; page open hello
 # Names of any kind: the longest that counts as a word, Arabic, one that left and came back nine times, two that always go together.
 long="$(printf 'aVeryLongNameThatSomebodyReallyWrote%.0s' 1 2)AndItGoesOnUntilOneHundred"; new names
 for n in $(seq 1 30); do { for k in $(seq $n); do echo "فاتورة = $k; pairOne pairTwo"; done; [ $((n % 3)) = 0 ] || echo "comesAndGoes comesAndGoes"; [ "$n" -lt 25 ] && echo "$long"; [ "$n" -gt 12 ] && echo "ضريبة_القيمة_المضافة"; echo end; } > a; save "$(printf '%d-%02d-03T10:00:00Z' $((2022 + (n - 1) / 6)) $(((n - 1) % 6 * 2 + 1)))" "تعديل رقم $n"; done; page names فاتورة

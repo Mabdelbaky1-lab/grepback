@@ -105,6 +105,7 @@ p{margin:0 0 12px;max-width:42em}
 .public{margin:4px 0 0;padding:0 var(--edge);max-width:none}
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:20px var(--edge) 0}
 .tools button{background:var(--button);color:var(--button-ink);border:0;border-radius:4px;padding:10px 18px;cursor:pointer;min-height:44px}
+.tools button:disabled{opacity:.45;cursor:default}
 .tools button.second{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .tools p{margin:0;flex-basis:100%}
 .lines{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px 40px}

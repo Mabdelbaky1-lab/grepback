@@ -6,7 +6,7 @@ const [, , folder, one, out, kind = 'chrome', open_ = ''] = process.argv; setTim
 let how = () => ({}), asked = []; const TYPE = { html: 'text/html; charset=utf-8', json: 'application/json', woff2: 'font/woff2', bin: 'application/octet-stream' };
 const server = http.createServer(async (q, a) => {
   const name = decodeURIComponent(new URL(q.url, 'http://x').pathname), [, root, ...rest] = name.split('/'); let f = path.join({ web: folder, open: open_ }[root.replace(/\d+$/, '')] || '/nowhere', ...rest); if (name.endsWith('/')) f = path.join(f, 'index.html');
-  const { wait = 0, status = 200, damage = false } = how(path.basename(f)) || {}; await sleep(wait); if (status !== 200 || !fs.existsSync(f)) { a.writeHead(status === 200 ? 404 : status, { 'cache-control': 'no-store' }); return a.end('<!DOCTYPE html>nothing') }
+  const { wait = 0, status = 200, damage = false, cut = false } = how(path.basename(f)) || {}; await sleep(wait); if (cut) return q.socket.destroy(); if (status !== 200 || !fs.existsSync(f)) { a.writeHead(status === 200 ? 404 : status, { 'cache-control': 'no-store' }); return a.end('<!DOCTYPE html>nothing') }
   let b = fs.readFileSync(f); if (damage) b[b.length >> 1] ^= 4; const end = f.split('.').pop(), small = /html|json/.test(end); if (small) b = gzipSync(b); asked.push([path.basename(f), b.length]);
   a.writeHead(200, { 'content-type': TYPE[end], 'cache-control': 'no-store', ...(small ? { 'content-encoding': 'gzip' } : {}) }); a.end(b);
 }); await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -46,6 +46,22 @@ how = () => ({}); await click(field, 100); await type('http'); ok('the next word
 how = n => n[0] === 'l' ? { status: 404 } : {}; await go('?2'); ok('only the last lines are missing: the shape is there, and it says so', await shapes() === 1 && /^Boston was here/.test(await story()) && /do not fit together/.test(await side()), await side());
 for (const [what, f, want] of [['no head', n => n === 'head.json' ? { status: 404 } : {}, /did not load/], ['no changes', n => n[0] === 's' ? { status: 404 } : {}, /do not fit together/], ['damaged changes', n => n[0] === 's' ? { damage: true } : {}, /did not load/]]) { how = f; await go('?' + what.replace(' ', '')); const t = await js("document.getElementById('stage').innerText"); ok(what + ': a sentence, never an empty page', want.test(t), t) } await shot('w6-no-changes'); how = () => ({});
 await b.go(pathToFileURL(path.resolve(folder, 'index.html')).href); ok('opened from the disk: it says what to do', /web server.*grepback --page FILE.html/s.test(await js("document.getElementById('stage').innerText")), await js("document.body.innerText.slice(0,300)")); await sleep(200); await b.seen();
+
+/* somebody in a hurry: buttons directly after the last key, back, load again */
+const said = r => b.until(`${r}.test(document.getElementById('story')?.textContent)&&document.documentElement.dataset.ready==='2'`), tap = x => js(x + '.click(),1');
+await go(''); await click(field, 60); await type('http', 0); await tap("document.getElementById('lang')"); ok('the other language directly after typing: the same word', await said('/^ظهرت http/'), await story());
+await click(field, 60); await type('https', 0); await tap("document.getElementById('lang')"); ok('and back directly after typing', await said('/^https came/'), await story());
+await js("Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{window.copied_=x}}}),1"); await click(field, 60); await type('isdigit', 0); await tap("document.getElementById('copy')"); await sleep(60);
+ok('the link copied directly after typing holds the new word', /#w=isdigit$/.test(await js('window.copied_')), await js('window.copied_'));
+await said('/^isdigit came/'); await sleep(300); await tap("document.querySelector('#gone button')"); await sleep(400); { const w = await js(field + '.value'); ok('a word of a list', w !== 'isdigit' && (await js('location.hash')) === '#w=' + w, w) }
+await js('history.back(),1'); ok('back leads to the word before', await said('/^isdigit came/') && await js(field + '.value') === 'isdigit', [await story(), await js('location.href')]);
+await js('history.forward(),1'); ok('and forward again', await said('/ (was here|has been gone)/'), await story()); await js('history.back(),1'); await said('/^isdigit came/');
+await click(field, 60); await type('http', 300); await js('location.reload(),1').catch(() => {}); await sleep(400); ok('loaded again: the same word', await said('/^http came/'), await story());
+await click(field, 60); await type('zebra'); ok('nothing to draw, so there is no picture to save', await js("document.getElementById('save').disabled"), 0); await click(field, 60); await type('http'); ok('and now there is', !await js("document.getElementById('save').disabled"), 0);
+await go('#w=isdigit&w=isdigits'); ok('a link with two words', /^In the newest change isdigit is here 8 times, isdigits 379 times/.test(await story()), await story());
+/* the plug is pulled while a part is on its way, and put in again */
+await go('?3'); how = () => ({ wait: 200, cut: true }); await click(field, 60); await type('isdigit', 0); ok('no network: a sentence, no number', await b.until("/did not load/.test(document.getElementById('story').textContent)", 9000) && (await sleep(400), await shapes()) === 0, await story());
+how = () => ({}); await js("dispatchEvent(new Event('online')),1"); ok('the network is back: the word comes by itself', await said('/^isdigit came/'), await story()); await b.seen();
 
 /* small pictures, Arabic, the picture for the preview pages */
 await go(''); await sleep(500); { const n = asked.filter(x => x[0][0] === 'w').length; await js("document.getElementById('look').scrollIntoView()"); const full = await b.until("[...document.querySelectorAll('#look .say')].every(x=>x.textContent.length>5)"); ok(`the small pictures come when somebody goes there (${n}, then ${asked.filter(x => x[0][0] === 'w').length} files)`, full && n === 1, n); await sleep(300); await shot('w7-gallery') }

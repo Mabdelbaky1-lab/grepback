@@ -19,6 +19,7 @@ use crate::json::Json;
 use crate::list::List;
 use crate::people::People;
 use crate::story::{self, Files, Last, Tale, Tales};
+use crate::walk::branches;
 use crate::{day, each, pack, secret, words, Error, Progress};
 use grepback_git::hash::sha256;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -78,6 +79,9 @@ struct Page {
     whole: bool,
     last: Vec<Last>,
     min_peak: usize,
+    /// Nothing was ever merged, but there are branches or versions beside the main line. The page did not look at them, so
+    /// it may not say "never". (Where something was merged, it does not say it anyway.)
+    unmerged: bool,
 }
 
 /// `parts`: smaller blocks, and what came and what went since each of the newest versions.
@@ -170,6 +174,13 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
     });
     let still = still.collect();
 
+    let unmerged = if (0..l.steps()).any(|k| l.step(k).merge) {
+        false
+    } else {
+        let main: HashSet<_> = (0..l.steps()).map(|k| l.id(k)).collect();
+        let (all, whole) = branches(&l.repo)?;
+        !whole || all.iter().any(|b| !main.contains(&b.1))
+    };
     let steps = step_blocks(l, &dates, (!o.public).then_some(&people), p)?;
     let newest = if parts { &tags[tags.len().saturating_sub(VERSIONS)..] } else { &[] };
     let block = if parts { PART_BLOCK } else { BLOCK };
@@ -183,7 +194,7 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
             continue;
         }
         let last = t.last;
-        return Ok(Page { words, steps, tags, start, tales, still, whole, last, min_peak });
+        return Ok(Page { words, steps, tags, start, tales, still, whole, last, min_peak, unmerged });
     }
 }
 
@@ -205,6 +216,9 @@ fn head(j: &mut Json, x: &Page, l: &List, o: &Options) {
     // Things that the page must say, because its numbers do not show them.
     j.key("uncounted_read").yes(x.whole).key("future").number(l.from_the_future() as i64);
     j.key("replaced").yes(l.repo.replaced > 0 || l.repo.grafts);
+    if x.unmerged {
+        j.key("unmerged").yes(true);
+    }
     j.key("only").list(|j| {
         l.only.iter().for_each(|x| {
             j.text(&secret::plain(x));

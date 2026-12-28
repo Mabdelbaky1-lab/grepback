@@ -1,11 +1,13 @@
 /* The page of one project. No library, and no server that answers: the words come from `openBook`, which is one.js in a page that is
    one file, and parts.js in a page for the web. There a word may still be on its way; the page says so and draws it when it comes. */
 (async function(){'use strict';
+/* the words behind the # as they are now; the address itself comes a moment after the last key */
+let here=()=>location.hash;
 const D=document,H=D.documentElement,box=id=>D.getElementById(id);
 /* the language: a page for the web has an address for each; one file goes by its address, else by the browser */
 const WEB=H.dataset.web!==undefined,lang=WEB?H.lang:(x=>TEXTS[x]?x:(navigator.language||'').toLowerCase().startsWith('ar')?'ar':'en')(new URLSearchParams(location.search).get('lang')),rtl=lang==='ar',T=TEXTS[lang];
 H.lang=lang;H.dir=rtl?'rtl':'ltr';D.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);
-{const a=box('lang'),o=rtl?'en':'ar',to=WEB?(rtl?'../':'ar/'):'?lang='+o;a.textContent=T.lang;a.lang=a.hreflang=o;a.href=to;a.addEventListener('click',()=>{a.href=to+location.hash})}
+{const a=box('lang'),o=rtl?'en':'ar',to=WEB?(rtl?'../':'ar/'):'?lang='+o;a.textContent=T.lang;a.lang=a.hreflang=o;a.href=to;a.addEventListener('click',()=>{a.href=to+here()})}
 const loc=lang==='ar'?'ar-SA-u-ca-gregory-nu-latn':'en-GB';
 const nf=new Intl.NumberFormat(loc),pr=new Intl.PluralRules(lang);
 const el=(t,a,...c)=>{const e=D.createElement(t);for(const k in a||{}){if(k==='on')for(const v in a.on)e.addEventListener(v,a.on[v]);else if(k==='cls')e.className=a[k];else if(a[k]!==null&&a[k]!==undefined&&a[k]!==false)e.setAttribute(k,a[k]===true?'':a[k])}e.append(...c.flat().filter(x=>x!==null&&x!==undefined));return e};
@@ -75,6 +77,11 @@ const F=[];           /* the words in the fields */
 let ask=false,cutI=null,cutW=null;
 function fromHash(){const p=new URLSearchParams(location.hash.slice(1)),w=asked();F.length=0;(w.length?w:P.start.length?P.start:['TODO']).forEach(x=>F.push(x));ask=p.has('gone')&&F.length>1}
 function hash(){const p=new URLSearchParams();F.filter(Boolean).forEach(w=>p.append('w',w));if(ask)p.append('gone','');return '#'+p.toString()}
+here=()=>F.some(Boolean)?hash():location.hash;
+/* writes the words into the address. step: a word was chosen, not typed, so the button of the browser leads back to the one before */
+function address(step){if(F.some(Boolean)&&location.hash!==hash())try{history[step?'pushState':'replaceState'](null,'',hash())}catch(e){/* Safari allows only so many in ten seconds */}}
+/* other words by a button: what was typed until now stays in the address behind it */
+function choose(change){address();change();F.forEach(w=>bad.delete(w));ask=false;cutI=null;address(true);build();go(true)}
 
 /* what a field shows: the word itself, or in a pale tone the most used word that begins like it. wait: something is still on its way,
    bad: it will not come (the name of a text). Then there is no sentence about the word, only about that. */
@@ -102,7 +109,7 @@ function geometry(){const W=ground.clientWidth,narrow=W<=760,n=F.length;
  const zone=(notes-gut-(n===1&&!narrow?24:0))/n;
  const c=F.map((_,i)=>gut+zone*(i+.5));
  return{W,H:ground.clientHeight,narrow,edge,gut,notes,zone,c,px:s=>rtl?W-s:s}}
-const LAY=layers(T0,T1);
+const LAY=layers(T0,T1),drawable=()=>F.filter(w=>life(w)&&B.ready(w));
 function draw(move){
  const V=F.map(shown);if(V.some(v=>v.wait)&&!slow){if(G&&G.c.length===F.length){placeFields(V,G);if(!slowT)slowT=setTimeout(()=>{slow=true;slowT=0;draw(move)},160);return}slow=true}
  if(!V.some(v=>v.wait)){slow=false;clearTimeout(slowT);slowT=0}const g=G=geometry();
@@ -127,7 +134,7 @@ function draw(move){
  prev=samp;
  notes(V,g);story(V);
  /* on a phone the sentence stands below the picture, where nobody sees that something is on its way or will not come */
- {const v=V.find(v=>v.wait)||V.find(v=>v.bad&&!v.L);if(g.narrow&&v)over.append(el('div',{cls:'note coming','aria-hidden':'true',style:`inset-inline-start:${g.gut}px;top:${g.sky+20}px;width:${g.W-g.gut-g.edge}px`},T[v.wait?'wait.part':v.bad]))}placeFields(V,g);ideas();showCut();
+ {const v=V.find(v=>v.wait)||V.find(v=>v.bad&&!v.L);if(g.narrow&&v)over.append(el('div',{cls:'note coming','aria-hidden':'true',style:`inset-inline-start:${g.gut}px;top:${g.sky+20}px;width:${g.W-g.gut-g.edge}px`},T[v.wait?'wait.part':v.bad]))}placeFields(V,g);ideas();showCut();box('save').disabled=!drawable().length;
  /* two words need more room above the ground than one: then the ground is made to fit the window again */
  if(depth()&&!again){again=true;draw(false);again=false;return}
  grab.setAttribute('aria-label',ts('plate',{w:F.filter(Boolean).join(', ')}));
@@ -202,10 +209,10 @@ const twins=x=>/^[\x00-\x7f]*$/.test(x)?[]:B.names().filter(w=>w!==x&&!/^[\x00-\
 const SIDES=C.some(c=>c[3]);
 function never(x,main,side){const cmd=()=>el('bdi',{cls:'code',style:'font-size:.88em'},'grepback '+typed(short(x)));
  if(!single(x)){main.append(...t('s.phrase'),' ',cmd());return}
- const tw=twins(x);if(tw.length){main.append(...t('s.marks'),' ',...tw.slice(0,3).map(w=>el('button',{cls:'quiet',type:'button',on:{click:()=>set(F.indexOf(x),w)}},w)));return}
+ const tw=twins(x);if(tw.length){main.append(...t('s.marks'),' ',...tw.slice(0,3).map(w=>el('button',{cls:'quiet',type:'button',on:{click:()=>set(F.indexOf(x),w,true)}},w)));return}
  if(P.hidden_keys&&x.length>5&&/\d/.test(x)&&/[a-z]/i.test(x)){main.append(...t('s.keys',{w:w_(x)}));return}
  if(shallow){main.append(...t('s.nocopy',{w:w_(x),n:nf.format(N)}));return}
- const open=[P.left.length&&ts('o.files',{n:nf.format(P.left.length)}),SIDES&&T['o.sides'],P.min_peak>1&&ts('o.rare',{n:nf.format(P.min_peak)})].filter(Boolean);
+ const open=[P.left.length&&ts('o.files',{n:nf.format(P.left.length)}),SIDES&&T['o.sides'],P.unmerged&&T['o.open'],P.min_peak>1&&ts('o.rare',{n:nf.format(P.min_peak)})].filter(Boolean);
  if(!open.length&&!P.only.length){main.append(...t('s.never',{w:w_(x)}));side.append(el('p',{},T['s.never2']));return}
  main.append(...t('s.notfound',{w:w_(x)}));if(open.length)side.append(el('p',{},T['s.open'],' ',open.join(rtl?'، ':', '),'. ',T['s.program'],' ',cmd()))
 }
@@ -220,7 +227,7 @@ function story(V){side.textContent='';const main=el('p',{cls:'story',id:'story'}
   else{main.append(...sentence(v.L));const m=still(v.L,w_(v.L.w));if(m.length)side.append(el('p',{},...m.slice(1)))}
   let al=[];for(let k=x.length;x&&!al.length&&(k===x.length||k>=3&&!v.L);k--)al=begins(x.slice(0,k),v.L&&!v.part?400:9).filter(y=>!v.L||v.part||y.toLowerCase()===x.toLowerCase()).filter(y=>y!==x&&!(v.part&&y===v.L.w)).slice(0,5);
   if(v.part)al.unshift(v.L.w);
-  if(al.length){const r=el('div',{cls:'also'},T.also,...al.slice(0,G.narrow?4:5).map(y=>el('button',{cls:'quiet',type:'button',dir:'auto',on:{click:()=>set(0,y)}},y)));side.append(r)}
+  if(al.length){const r=el('div',{cls:'also'},T.also,...al.slice(0,G.narrow?4:5).map(y=>el('button',{cls:'quiet',type:'button',dir:'auto',on:{click:()=>set(0,y,true)}},y)));side.append(r)}
  }else{const L=V.map(v=>v.L);
   if(L.every(Boolean)&&!V.some(v=>v.part)){
    if(ask)main.append(...finish(L[0],L[1]));
@@ -229,7 +236,7 @@ function story(V){side.textContent='';const main=el('p',{cls:'story',id:'story'}
    else main.append(...t(L.length===2?'c.two':'c.three',{a:w_(L[0].w),na:uses(L[0].now),b:w_(L[1].w),nb:uses(L[1].now),...(L[2]?{c:w_(L[2].w),nc:uses(L[2].now)}:{})}));
    if(L.length===2&&!ask&&!L[0].gone&&!L[1].gone&&L[0].now<L[0].top*.8&&L[1].now>=L[1].top*.8)row.append(el('button',{cls:'quiet',type:'button',on:{click:()=>{ask=true;go()}}},...t('h.ask',{a:w_(L[0].w)})));
    if(ask&&pace(L[0])){const e=pace(L[0],TODAY-4*QUARTER);side.append(el('p',{},T['h.how'],e?' '+ts('h.ago',{from:mon(e[0]),to:mon(e[1])}):''))}
-  }else{const miss=F.filter((x,i)=>x&&!V[i].L),b=V.find(v=>v.bad&&!v.L);if(b)main.append(T[b.bad]);else if(miss.length)never(miss[0],main,side);else main.append(...t('s.empty'))}}
+  }else{const miss=F.filter((x,i)=>x&&!V[i].L),half=V.find(v=>v.part),b=V.find(v=>v.bad&&!v.L);if(b)main.append(T[b.bad]);else if(miss.length)never(miss[0],main,side);else if(half)main.append(...t('s.part',{w:w_(half.L.w)}));else main.append(...t('s.empty'))}}
  if(lame&&!waits)side.append(el('p',{role:'alert'},T[lame.bad]));
  if(F.length<3)row.append(el('button',{cls:'quiet add',type:'button',on:{click:()=>{F.push('');ask=false;build();draw();inputs[F.length-1].focus()}}},T.add));side.append(row);
 }
@@ -240,7 +247,7 @@ const same=(a,b)=>a.s.length===b.s.length&&a.s.every((x,i)=>x[0]===b.s[i][0]&&x[
 const pen=()=>{const s=sv('svg',{viewBox:'0 0 24 24','aria-hidden':'true',class:'pen'});s.append(sv('path',{d:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4'}));return s};
 /* words with a story are in the list for certain, also when their part is not here */
 const TOLD=P.tales.flatMap(x=>x.w),TRY=[...new Set(['TODO',...P.tales.filter(x=>x.w.length===1).map(x=>x.w[0]),...TOLD])].filter(w=>w.length<13&&(life(w)||life(w)===undefined&&TOLD.includes(w)));
-function ideas(){tries.textContent='';if(F.length>1)return;const l=TRY.filter(w=>w!==F[0]).slice(0,3);if(l.length)tries.append(T.try,...l.map(w=>el('button',{cls:'quiet',type:'button',on:{click:()=>{F.length=0;F.push(w);ask=false;cutI=null;build();go(true)}}},w)))}
+function ideas(){tries.textContent='';if(F.length>1)return;const l=TRY.filter(w=>w!==F[0]).slice(0,3);if(l.length)tries.append(T.try,...l.map(w=>el('button',{cls:'quiet',type:'button',on:{click:()=>choose(()=>{F.length=0;F.push(w)})}},w)))}
 let inputs=[],sizes=[],rests=[],boxes=[],free=false;
 function build(){fields.textContent='';inputs=[];sizes=[];rests=[];boxes=[];F.forEach((w,i)=>{
  const inp=el('input',{type:'text',value:w,spellcheck:'false',autocomplete:'off',autocapitalize:'off',autocorrect:'off',dir:'auto','aria-label':T[i?'field'+(i+1):'field'],'aria-describedby':'story',maxlength:'200',on:{input:()=>{free=false;F[i]=inp.value.trim();bad.delete(F[i]);ask=false;cutI=null;go(true)},keydown:e=>{const v=shown(F[i]);if(v.part&&(e.key==='Tab'&&!e.shiftKey||e.key==='Enter')){e.preventDefault();set(i,v.L.w)}},focus:()=>{free=false;inp.select()},
@@ -259,8 +266,8 @@ function placeFields(V,g){const big=g.narrow?(F.length===1?60:44):F.length===1?1
   sizes[i].textContent=full||'MM';rests[i].textContent='';boxes[i].classList.toggle('part',v.part);inputs[i].style.textAlign='center';
   if(full!==w){rests[i].append(w,el('b',{},full.slice(w.length)));inputs[i].style.textAlign='start'}});boxes.forEach(b=>b.style.setProperty('--fs',common.toFixed(1)+'px'));
  stage.className='stage n'+F.length+(long?' long':'')+(ask?' ask':'');stage.style.setProperty('--sky',g.narrow?(F.length>1?'104px':'152px'):F.length===1?(long?'226px':'186px'):ask?'256px':'232px')}
-function set(i,w){F[i]=w;ask=false;cutI=null;inputs[i].value=w;go(true);if(matchMedia('(pointer:fine)').matches)inputs[i].focus({preventScroll:true})}
-let ht=0,st=0;function go(move){draw(move);bring();clearTimeout(ht);ht=setTimeout(()=>{if(F.some(Boolean)&&location.hash!==hash())try{history.replaceState(null,'',hash())}catch(e){/* Safari allows only so many in ten seconds */}below();clearTimeout(st);st=setTimeout(()=>{box('status').textContent=[...side.querySelectorAll('p')].map(p=>p.textContent).join(' ')},700)},move?220:0)}
+function set(i,w,step){if(step)choose(()=>{F[i]=w});else{F[i]=w;bad.delete(w);ask=false;cutI=null;inputs[i].value=w;go(true)}if(matchMedia('(pointer:fine)').matches)inputs[i].focus({preventScroll:true})}
+let ht=0,st=0;function go(move){draw(move);bring();clearTimeout(ht);ht=setTimeout(()=>{address();below();clearTimeout(st);st=setTimeout(()=>{box('status').textContent=[...side.querySelectorAll('p')].map(p=>p.textContent).join(' ')},700)},move?220:0)}
 
 /* ---- the cut through the layers: pointer, tap or arrow keys ---- */
 function showCut(){const L=F.map(w=>life(w)).filter(Boolean);grab.setAttribute('aria-valuenow',cutI===null?N-1:cutI);const i=cutI===null?N-1:cutI;
@@ -290,7 +297,7 @@ function below(){const L=F.map(life).filter(Boolean);
   if(w){const pre=el('pre',{cls:'code',tabindex:'0'});w[2].forEach((x,k)=>{pre.append(el('span',{cls:'n'},String(w[1]+k)));pre.append(...cutLine(x,g.w));pre.append('\n')});left.append(pre,el('p',{cls:'dim'},...t('last.in',{file:el('bdi',{cls:'code',style:'font-size:.9em'},w[0]),n:nf.format(w[1]+w[2].findIndex(z=>cutLine(z,g.w).length>2)) })))}
   else left.append(el('p',{},T['last.not']),el('pre',{cls:'code'},'grepback '+typed(g.w)+' --why'));
   if(w)left.append(el('p',{cls:'dim'},T['last.mail']));
-  s.append(el('div',{cls:'lines'},left,el('div',{},el('h3',{},T['last.why']),el('p',{dir:'auto'},C[i][2]),el('p',{cls:'dim'},day(i),' ',link(i,true)),w&&w[3].length?[el('h3',{style:'margin-top:22px'},T['last.came']),el('ul',{cls:'chips'},...w[3].map(([x,n])=>el('li',{},el('button',{cls:'quiet',type:'button',on:{click:()=>{F.length=0;F.push(g.w,x);ask=false;cutI=null;build();go();scrollTo({top:0})}}},x),' ',el('i',{},uses(n)))))]:null)))}}
+  s.append(el('div',{cls:'lines'},left,el('div',{},el('h3',{},T['last.why']),el('p',{dir:'auto'},C[i][2]),el('p',{cls:'dim'},day(i),' ',link(i,true)),w&&w[3].length?[el('h3',{style:'margin-top:22px'},T['last.came']),el('ul',{cls:'chips'},...w[3].map(([x,n])=>el('li',{},el('button',{cls:'quiet',type:'button',on:{click:()=>{choose(()=>{F.length=0;F.push(g.w,x)});scrollTo({top:0})}}},x),' ',el('i',{},uses(n)))))]:null)))}}
 /* the layers of a small picture */
 function ground_(svgEl){const W=210,Hh=190,y=s=>8+(T1-s)/SPAN*(Hh-16);svgEl.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svgEl.setAttribute('preserveAspectRatio','none');
  const top=css('top'),deep=css('deep'),A=[...LAY].reverse();A.forEach((b,i)=>{const y0=i?y(b.b):0,y1=i===A.length-1?Hh:y(b.a);svgEl.append(sv('rect',{x:0,y:y0,width:W,height:y1-y0+.5,fill:mix(top,deep,A.length<2?0:Math.pow(i/(A.length-1),.9))}))});return{W,Hh,y}}
@@ -298,16 +305,16 @@ function mini(svgEl,ws){const{W,y}=ground_(svgEl),pk=Math.max(...ws.map(w=>life(
  ws.forEach((w,i)=>{const k=rtl?ws.length-1-i:i,cx=W/ws.length*(k+.5),l=life(w);gaps(l,y).forEach(([a,b])=>svgEl.append(sv('line',{x1:cx,x2:cx,y1:a,y2:b,style:`stroke:var(${COL[i]})`,'stroke-width':1.2,'stroke-dasharray':'1 5'})));svgEl.append(sv('path',{d:outline(l,cx,u,y,-1,2),style:`fill:var(${COL[i]})`}))})}
 /* the small pictures: in a page in parts each one is drawn when somebody comes near it, so a first visit does not pay for them */
 const near=(e,f)=>{const o=new IntersectionObserver(l=>{if(l.some(x=>x.isIntersecting)){o.disconnect();f()}},{rootMargin:'100px'});o.observe(e)};
-let LOOK=P.tales.filter(x=>x.w.every(w=>life(w)!==null));
+let lost=false;let LOOK=P.tales.filter(x=>x.w.every(w=>life(w)!==null));
 function look(){const u=box('look'),hide=()=>{u.closest('section').hidden=!LOOK.length};hide();u.textContent='';LOOK.forEach(x=>{const{w:ws,key,...own}=x,s=sv('svg',{'aria-hidden':'true'}),say=el('span',{cls:'say'}),p=new URLSearchParams();ws.forEach(w=>p.append('w',w));if(ws.length===2)p.append('gone','');
  const li=el('li',{},el('a',{href:'#'+p.toString()},el('span',{cls:'names'},...ws.map((w,i)=>el('bdi',{style:`color:var(${COL[i]})`},w))),s,say));u.append(li);
  const fill_=()=>{if(!ws.every(w=>life(w))){LOOK=LOOK.filter(y=>y!==x);li.remove();hide();return}mini(s,ws);say.append(...fill(own[lang]||T[key],{n:nf.format(life(ws[0]).top),u:uses(life(ws[0]).top),k:uses(life(ws[0]).backs)}))};
- if(ws.every(w=>life(w)))fill_();else{ground_(s);near(li,()=>Promise.all(ws.map(w=>B.need(w))).then(()=>{s.textContent='';fill_()},e=>{if(ws.every(w=>life(w))){s.textContent='';fill_()}else say.append(T[trouble(e)])}))}})}
+ if(ws.every(w=>life(w)))fill_();else{ground_(s);near(li,()=>Promise.all(ws.map(w=>B.need(w))).then(()=>{s.textContent='';fill_()},e=>{if(ws.every(w=>life(w))){s.textContent='';fill_()}else{lost=true;say.append(T[trouble(e)])}}))}})}
 /* What came and went since a version. A page in parts brings the answer for its newest versions with it (`since` in the head), because
    it does not have all words; the rule is the same. A row is [word, number], sorted; behind the rows stands how many there are. */
 function between(a){const nw=[],gn=[],put=(A,f)=>{A.sort((p,r)=>r.files-p.files||f(r)-f(p));return[A.slice(0,18).map(l=>[l.w,f(l)]),A.length]};B.names().forEach(w=>{if(w.length>28||quiet(w))return;const l=life(w);if(l.first>a&&!l.gone)nw.push(l);else if(l.gone&&l.last[0]>a&&l.first<=a)gn.push(l)});return[...put(nw,l=>l.now),...put(gn,l=>l.s[l.s.length-2][1])]}
 function since(){const sel=box('since-sel'),known=P.since&&new Map(P.since.map(x=>[x[0],x.slice(2)])),tags=known?P.since:P.tags;if(!tags.length){box('since').hidden=true;return}tags.slice().reverse().forEach(([i,n])=>sel.append(el('option',{value:i},n+'  ('+mf.format(new Date(X[i]*1000))+')')));{const o=[...sel.options],i=o.findIndex(x=>+x.value<N-1&&X[+x.value]<T1-30*86400);sel.selectedIndex=Math.max(0,i)} /* the newest version that is a month old, so that something happened since */
- const put=(id,A,n)=>{const u=box(id);u.textContent='';if(!n)u.append(el('li',{},T['since.no']));A.forEach(([w,k])=>u.append(el('li',{},el('button',{cls:'quiet',type:'button',dir:'auto',on:{click:()=>{F.length=0;F.push(w);ask=false;cutI=null;build();go();scrollTo({top:0})}}},w),' ',el('i',{},nf.format(k)))));if(n>A.length)u.append(el('li',{cls:'dim'},...t('since.rest',{n:nf.format(n-A.length)})))};
+ const put=(id,A,n)=>{const u=box(id);u.textContent='';if(!n)u.append(el('li',{},T['since.no']));A.forEach(([w,k])=>u.append(el('li',{},el('button',{cls:'quiet',type:'button',dir:'auto',on:{click:()=>{choose(()=>{F.length=0;F.push(w)});scrollTo({top:0})}}},w),' ',el('i',{},nf.format(k)))));if(n>A.length)u.append(el('li',{cls:'dim'},...t('since.rest',{n:nf.format(n-A.length)})))};
  const run=()=>{const a=+sel.value,[nw,n,gn,m]=known?known.get(a):between(a);put('new',nw,n);put('gone',gn,m)};sel.addEventListener('change',run);run()}
 
 /* ---- the picture to pass on: 1200 x 630, drawn here, sent nowhere ---- */
@@ -340,11 +347,13 @@ if(P.future)box('notice').append(el('p',{cls:'notice'},T['e.future']));
 if(shallow)box('notice').append(el('p',{cls:'notice'},...t('e.shallow',{n:nf.format(N)}),' ',T['e.shallow2'],' ',el('bdi',{cls:'code',style:'font-size:.88em'},'git fetch --unshallow')));
 /* a link into the own disk leads nobody anywhere, and shows the path of it */
 if(location.protocol==='file:'){box('copy').hidden=true;box('hash').hidden=true}
-box('copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(location.href)}catch(x){const a=el('textarea',{},location.href);D.body.append(a);a.select();D.execCommand('copy');a.remove()}b.textContent=T.copied;setTimeout(()=>b.textContent=T.copy,1800)});
-box('save').addEventListener('click',()=>{const ws=F.filter(w=>life(w)&&B.ready(w));if(!ws.length)return;const a=el('a',{download:ws.join('-').replace(/[^\p{L}\p{N}_-]/gu,'')+'.png',href:card(ws).toDataURL('image/png')});D.body.append(a);a.click();a.remove()});
+box('copy').addEventListener('click',async e=>{const b=e.currentTarget,url=location.href.split('#')[0]+here();try{await navigator.clipboard.writeText(url)}catch(x){const a=el('textarea',{},url);D.body.append(a);a.select();D.execCommand('copy');a.remove()}b.textContent=T.copied;setTimeout(()=>b.textContent=T.copy,1800)});
+box('save').addEventListener('click',()=>{const ws=drawable();if(!ws.length)return;const a=el('a',{download:ws.join('-').replace(/[^\p{L}\p{N}_-]/gu,'')+'.png',href:card(ws).toDataURL('image/png')});D.body.append(a);a.click();a.remove()});
 const start=()=>{box('wait').remove();stage.append(surface,ground,side);build();draw();below();look();if(innerWidth>760&&matchMedia('(pointer:fine)').matches)inputs[0].focus({preventScroll:true})};
-addEventListener('hashchange',()=>{if(location.hash!==hash()){fromHash();cutI=null;build();go(true);scrollTo({top:0})}});
+addEventListener('hashchange',()=>{if(location.hash!==hash()){fromHash();F.forEach(w=>bad.delete(w));cutI=null;build();go(true);scrollTo({top:0})}});
 function depth(){const narrow=innerWidth<=760,h=Math.round(narrow?Math.max(420,Math.min(560,innerHeight*.62)):Math.max(460,innerHeight-ground.getBoundingClientRect().top-scrollY));if(h===deep)return false;deep=h;ground.style.setProperty('--depth',h+'px');return true}
+/* the network is back: what did not come is asked for again */
+addEventListener('online',()=>{if(bad.size){bad.clear();go(true)}if(lost){lost=false;look()}});
 /* the first picture comes whole: with its word and with its letters */
 fromHash();await Promise.all([Promise.race([letters(F.join('')),new Promise(r=>setTimeout(r,400))]),...F.filter(Boolean).map(w=>B.need(w).catch(e=>bad.set(w,trouble(e))))]);
 start();depth();draw();since();H.dataset.ready='1';

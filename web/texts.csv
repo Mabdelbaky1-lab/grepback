@@ -57,6 +57,7 @@ s.notfound,{w} was not found in the files that this page counts.,لم نجد {w}
 s.open,Not looked at:,ولم يشمل البحث:,story: before the list of what was left out
 o.files,files and folders that are not counted ({n}),ملفات ومجلدات مستثناة ({n}),what was not looked at
 o.sides,side branches before they were merged,الفروع الجانبية قبل دمجها,what was not looked at
+o.open,branches that are not merged,الفروع التي لم تُدمج,what was not looked at
 o.rare,words that were always fewer than {n},كلمات ظل عددها دائمًا أقل من {n},"what was not looked at: large project, rare words are not in the page"
 s.program,"The program looks there, too:",أما البرنامج فيبحث فيها أيضًا:,story: before a command
 s.marks,"Here, but written with other signs for the same letters:",موجودة هنا، لكن حروفها مكتوبة برموز أخرى:,story: é in one sign or in two
@@ -155,5 +156,5 @@ p.lines,This page shows no lines of code. The change in the project:,لا تعر
 p.titles,"Messages are not shown here, because they can name people. The link leads to the change.",لا تظهر أوصاف التغييرات هنا لأنها قد تذكر أسماء أشخاص. ويقودك الرابط إلى التغيير نفسه.,"public page, instead of the messages"
 wait.part,Getting this part of the words ...,جارٍ تحميل هذا الجزء من الكلمات ...,story: the part of the list with this word is on its way (pages on the web)
 e.disk,"This page loads its words in parts, and a browser does not allow that from the disk. Put the folder on a web server, or make a page in one file:",تحمّل هذه الصفحة كلماتها على أجزاء، ولا يسمح المتصفح بذلك من القرص. ضع المجلد على خادم ويب، أو أنشئ صفحة في ملف واحد:,"a page for the web, opened from the disk; before a command"
-e.script,This page needs JavaScript to draw. It runs only on your computer.,تحتاج هذه الصفحة إلى JavaScript كي ترسم. وهو يعمل على جهازك فقط.,the browser runs no script
+e.script,This page needs JavaScript to draw. It runs only on your computer.,تحتاج هذه الصفحة إلى JavaScript لعرض الرسم. وهو يعمل على جهازك فقط.,the browser runs no script
 t.change,Change,التغيير,"list, column of a public page, which shows no messages"
