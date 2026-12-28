@@ -562,7 +562,7 @@ fn finish(
         Pace::Gone => {
             let left = x.left().map_or(last, |s| dates[s as usize]);
             let more = still(l, args, &old.asked)?.replace("\n ", "").trim().to_string();
-            format!("{a} is gone since {}. {more}", draw::date(left))
+            format!("{a} has been gone since {}. {more}", draw::date(left))
         }
         Pace::Between { from, to, .. } => {
             let mut s = format!(

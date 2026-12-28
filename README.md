@@ -17,7 +17,7 @@ A Python library for ID numbers had a street in Boston in 524 of its 804 files: 
 |---|---|
 | Was this here before, and why did it go? | `grepback getUser --why` |
 | The same in a few lines, also for a coding agent | `grepback getUser --was` |
-| When is the old name gone? | `grepback getUser --to fetchUser` |
+| When will the old name be gone? | `grepback getUser --to fetchUser` |
 | Stop the build when the old name grows again | `grepback getUser --at-most 8` |
 | What came and what went since the last version? | `grepback --new v2.1` |
 | The whole history as one page, for any browser, also offline | `grepback --page history.html` |
