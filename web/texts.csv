@@ -1,6 +1,6 @@
 key,en,ar,where
 name,Grepback,Grepback,"everywhere; one constant, the name may change"
-lead,Type any word. See its life in this project.,اكتب أي كلمة، وشاهد قصة حياتها في هذا المشروع.,"page, above the word"
+lead,Type any word. See its life in this project.,اكتب أي كلمة، وشاهد سيرتها في هذا المشروع.,"page, above the word"
 facts,"{n}, {a} to {b}",{n}، من {a} إلى {b},"page, top line"
 facts1,"{n}, {a}",{n}، {a},"page, top line, when all changes are of one day"
 ch.one,{n} change,تغيير واحد,a number of changes
@@ -13,9 +13,9 @@ field,Word,الكلمة,"name of the field, for the screen reader"
 field2,Second word,الكلمة الثانية,name of the second field
 field3,Third word,الكلمة الثالثة,name of the third field
 try,Try:,جرّب:,"below the field on a phone, before three words"
-add,Put another word beside it,ضع كلمة أخرى بجانبها,button beside the word
-remove,Take {w} away,أزل {w},button beside a second word
-also,Also here:,وهنا أيضًا:,below the word: other spellings and longer words
+add,Put another word beside it,قارنها بكلمة أخرى,button beside the word
+remove,Take {w} away,إزالة {w},button beside a second word
+also,Also here:,وتجد هنا أيضًا:,below the word: other spellings and longer words
 uses.one,{n} time,مرة واحدة,"a count, everywhere"
 uses.two,{n} times,مرتين,"a count, everywhere"
 uses.few,{n} times,{n} مرات,"a count, everywhere"
@@ -38,40 +38,40 @@ d.many,{n} days,{n} يومًا,a length of time
 d.other,{n} days,{n} يوم,a length of time
 d.zero,less than a day,أقل من يوم,a length of time
 and,{a} and {b},{a} و{b},joins two lengths of time
-s.cut,"{w} was here for {dur}, at most {peak}. On {date} one change took out every one of them.",بقيت {w} هنا {dur}، ووردت {peak} على الأكثر. وفي {date} أزالها تغيير واحد كلها.,"story: gone, all at once"
-s.faded,"{w} was here for {dur}, at most {peak}. The last one went on {date}.",بقيت {w} هنا {dur}، ووردت {peak} على الأكثر. واختفت آخر مرة في {date}.,"story: gone, bit by bit"
-s.once,"{w} was here one time only, for {dur}. It went on {date}.",وردت {w} هنا مرة واحدة فقط، وبقيت {dur}. ثم اختفت في {date}.,"story: one use, gone"
-s.onceh,{w} came on {date}. It is here one time only.,جاءت {w} في {date}، وهي هنا مرة واحدة فقط.,"story: one use, still here"
-s.here,{w} came on {date}. In the newest change it is here {now}.,جاءت {w} في {date}، وهي في أحدث تغيير هنا {now}.,story: still here
-s.old,{w} is older than this copy. In the newest change it is here {now}.,الكلمة {w} أقدم من هذه النسخة. وهي في أحدث تغيير هنا {now}.,"story: shallow copy, word was there from its first change"
-s.oldgone,{w} is older than this copy. The last one went on {date}.,الكلمة {w} أقدم من هذه النسخة. واختفت آخر مرة في {date}.,"story: shallow copy, word was there from its first change and is gone"
-s.top,It was here most often on {date}: {peak}.,وبلغت أكثر ما بلغت في {date}: {peak}.,story: added when the height was earlier
-s.back.one,In between it left and came back once.,وقد غابت بين ذلك وعادت مرة واحدة.,story: added when the word came back
-s.back.two,In between it left and came back twice.,وقد غابت بين ذلك وعادت مرتين.,story: added when the word came back
-s.back.few,In between it left and came back {n} times.,وقد غابت بين ذلك وعادت {n} مرات.,story: added when the word came back
-s.back.many,In between it left and came back {n} times.,وقد غابت بين ذلك وعادت {n} مرة.,story: added when the word came back
-s.back.other,In between it left and came back {n} times.,وقد غابت بين ذلك وعادت {n} مرة.,story: added when the word came back
+s.cut,"{w} was here for {dur}, at most {peak}. On {date} one change took out every one of them.",بقيت {w} هنا {dur}، وبلغت في ذروتها {peak}. ثم حذفها كلها تغيير واحد في {date}.,"story: gone, all at once"
+s.faded,"{w} was here for {dur}, at most {peak}. The last one went on {date}.",بقيت {w} هنا {dur}، وبلغت في ذروتها {peak}. واختفى آخر ورود لها في {date}.,"story: gone, bit by bit"
+s.once,"{w} was here one time only, for {dur}. It went on {date}.",وردت {w} هنا مرة واحدة فقط، وبقيت {dur}، ثم اختفت في {date}.,"story: one use, gone"
+s.onceh,{w} came on {date}. It is here one time only.,ظهرت {w} في {date}، وهي هنا مرة واحدة فقط.,"story: one use, still here"
+s.here,{w} came on {date}. In the newest change it is here {now}.,ظهرت {w} في {date}، وترد {now} في أحدث تغيير.,story: still here
+s.old,{w} is older than this copy. In the newest change it is here {now}.,الكلمة {w} أقدم من هذه النسخة، وترد {now} في أحدث تغيير.,"story: shallow copy, word was there from its first change"
+s.oldgone,{w} is older than this copy. The last one went on {date}.,الكلمة {w} أقدم من هذه النسخة، واختفى آخر ورود لها في {date}.,"story: shallow copy, word was there from its first change and is gone"
+s.top,It was here most often on {date}: {peak}.,وكانت ذروتها في {date}: {peak}.,story: added when the height was earlier
+s.back.one,In between it left and came back once.,وغابت خلال ذلك ثم عادت مرة واحدة.,story: added when the word came back
+s.back.two,In between it left and came back twice.,وغابت خلال ذلك ثم عادت مرتين.,story: added when the word came back
+s.back.few,In between it left and came back {n} times.,وغابت خلال ذلك ثم عادت {n} مرات.,story: added when the word came back
+s.back.many,In between it left and came back {n} times.,وغابت خلال ذلك ثم عادت {n} مرة.,story: added when the word came back
+s.back.other,In between it left and came back {n} times.,وغابت خلال ذلك ثم عادت {n} مرة.,story: added when the word came back
 s.never,{w} was never here.,لم ترد {w} هنا قط.,story: never was
-s.never2,Not in any text file of any change in this history.,لا في أي ملف نصي من أي تغيير في هذا السجل.,"story: never was, second line. Only when nothing was left out"
-s.notfound,{w} was not found in the files that this page counts.,لم يُعثر على {w} في الملفات التي تحسبها هذه الصفحة.,"story: not found, but something was left out"
-s.open,Not looked at:,ولم يُبحث في:,story: before the list of what was left out
-o.files,files and folders that are not counted ({n}),ملفات ومجلدات لا تُحسب ({n}),what was not looked at
-o.sides,side branches before they were merged,الفروع الجانبية قبل ضمها,what was not looked at
-o.rare,words that were always fewer than {n},كلمات كان عددها دائمًا أقل من {n},"what was not looked at: large project, rare words are not in the page"
+s.never2,Not in any text file of any change in this history.,لم ترد في أي ملف نصي ضمن أي تغيير في هذا السجل.,"story: never was, second line. Only when nothing was left out"
+s.notfound,{w} was not found in the files that this page counts.,لم نجد {w} في الملفات التي تشملها هذه الصفحة.,"story: not found, but something was left out"
+s.open,Not looked at:,ولم يشمل البحث:,story: before the list of what was left out
+o.files,files and folders that are not counted ({n}),ملفات ومجلدات مستثناة ({n}),what was not looked at
+o.sides,side branches before they were merged,الفروع الجانبية قبل دمجها,what was not looked at
+o.rare,words that were always fewer than {n},كلمات ظل عددها دائمًا أقل من {n},"what was not looked at: large project, rare words are not in the page"
 s.program,"The program looks there, too:",أما البرنامج فيبحث فيها أيضًا:,story: before a command
-s.marks,"Here, but written with other signs for the same letters:",موجودة هنا، لكنها مكتوبة بعلامات أخرى للحروف نفسها:,story: é in one sign or in two
-s.part,"No whole word is written like that. The pale shape shows {w}, which begins the same.",لا توجد كلمة كاملة بهذه الكتابة. والشكل الباهت يعرض {w} التي تبدأ بها.,story: only the start of a word
-s.empty,Type a word. Names from the code are words too.,اكتب كلمة. وأسماء الشيفرة كلمات أيضًا.,story: field is empty
-c.same,{a} and {b} came and went together: the same count in every change.,جاءت {a} و{b} وذهبتا معًا: العدد نفسه في كل تغيير.,two words with the same life
-c.two,"In the newest change {a} is here {na}, {b} {nb}.",في أحدث تغيير وردت {a} {na}، و{b} {nb}.,two or three words
-c.three,"In the newest change {a} is here {na}, {b} {nb}, {c} {nc}.",في أحدث تغيير وردت {a} {na}، و{b} {nb}، و{c} {nc}.,three words
+s.marks,"Here, but written with other signs for the same letters:",موجودة هنا، لكن حروفها مكتوبة برموز أخرى:,story: é in one sign or in two
+s.part,"No whole word is written like that. The pale shape shows {w}, which begins the same.",لا توجد كلمة كاملة بهذه الكتابة. الرسم الباهت لكلمة {w} التي تبدأ بالحروف نفسها.,story: only the start of a word
+s.empty,Type a word. Names from the code are words too.,اكتب كلمة. وأسماء المتغيرات والدوال كلمات أيضًا.,story: field is empty
+c.same,{a} and {b} go together: the same count in every change.,تسير {a} و{b} معًا: العدد نفسه في كل تغيير.,two words with the same life
+c.two,"In the newest change {a} is here {na}, {b} {nb}.",في أحدث تغيير: {a} {na}، و{b} {nb}.,two or three words
+c.three,"In the newest change {a} is here {na}, {b} {nb}, {c} {nc}.",في أحدث تغيير: {a} {na}، و{b} {nb}، و{c} {nc}.,three words
 h.ask,When is {a} gone?,متى تختفي {a}؟,button beside two words
-h.done,{a} is gone since {date}. {b} is here {n}.,اختفت {a} في {date}. و{b} هنا {n}.,when are we finished: finished
-h.none,No date: none of the {n} has gone since {date}.,لا موعد: لم ينقص شيء من الباقي ({n}) منذ {date}.,when are we finished: nothing moves
-h.grew,No date: it is becoming more. Since {date} {a} went from {x} to {y}.,لا موعد: العدد يزداد. منذ {date} ارتفعت {a} من {x} إلى {y}.,when are we finished: the old name grows
-h.date,"{n} left. If it goes on as in the last 12 months, the last one goes between {from} and {to}.",الباقي {n}. وإن استمر الأمر كما في آخر 12 شهرًا، يختفي آخرها بين {from} و{to}.,when are we finished: a careful date
-h.how,"The two dates come from the slowest and the fastest of the last four quarters. It is a calculation, not a promise.",التاريخان من أبطأ وأسرع ربع سنة في آخر أربعة أرباع. هذا حساب وليس وعدًا.,when are we finished: small print
-n.came,Came,جاءت,note at the shape
+h.done,{a} is gone since {date}. {b} is here {n}.,اختفت {a} في {date}، أما {b} فترد {n}.,when are we finished: finished
+h.none,No date: none of the {n} has gone since {date}.,لا يمكن تقدير موعد: لم ينقص شيء من المتبقي ({n}) منذ {date}.,when are we finished: nothing moves
+h.grew,No date: it is becoming more. Since {date} {a} went from {x} to {y}.,لا يمكن تقدير موعد: العدد في ازدياد. فمنذ {date} ارتفع عدد {a} من {x} إلى {y}.,when are we finished: the old name grows
+h.date,"{n} left. If it goes on as in the last 12 months, the last one goes between {from} and {to}.",المتبقي {n}. وإذا استمر الحال كما كان في آخر 12 شهرًا، فسيختفي آخرها بين {from} و{to}.,when are we finished: a careful date
+h.how,"The two dates come from the slowest and the fastest of the last four quarters. It is a calculation, not a promise.",حُسب التاريخان من أبطأ ربع وأسرع ربع في آخر أربعة أرباع سنوية. هذا تقدير وليس وعدًا.,when are we finished: small print
+n.came,Came,ظهرت,note at the shape
 n.old,Already here,موجودة من قبل,"note at the shape, shallow copy"
 n.again,Came back,عادت,note at the shape
 n.left,Gone,اختفت,note at the shape
@@ -82,74 +82,78 @@ r.none,{date}: not here,{date}: غير موجودة,the cut through the layers
 r.change,Change {id},التغيير {id},link to one change
 r.newer,Newer change,تغيير أحدث,button of the cut
 r.older,Older change,تغيير أقدم,button of the cut
-plate,"The life of {w}, newest at the top. Up and down arrows go from change to change.",حياة {w}، والأحدث في الأعلى. سهما الأعلى والأسفل ينقلان من تغيير إلى تغيير.,"name of the shape, for the screen reader"
-table,All changes of this word as a list ({n}),كل تغييرات هذه الكلمة ({n}) في قائمة,opens the list
-t.date,Day,اليوم,"list, column"
-t.uses,Count after it,العدد بعده,"list, column"
-t.msg,Message,الرسالة,"list, column"
-t.more,The list stops here at {n}. The program shows all of them.,تتوقف القائمة هنا عند {n}. البرنامج يعرضها كلها.,"list, end"
-last,The last lines before it went,آخر الأسطر قبل أن تختفي,heading
-last.in,"{file}, line {n}, one change before",الملف {file}، السطر {n}، قبل التغيير بخطوة,below the last lines
-last.why,The change that took it out,التغيير الذي أزالها,heading beside the last lines
-last.not,This page does not hold the lines of this word. The program shows them:,لا تحمل هذه الصفحة أسطر هذه الكلمة. البرنامج يعرضها:,last lines are not in the page
-last.mail,"Mail addresses, full names of the authors and what looks like a password are hidden in these lines.",أُخفيت في هذه الأسطر عناوين البريد وأسماء المؤلفين الكاملة وما يشبه كلمات المرور.,below the last lines
+plate,"The life of {w}, newest at the top. Up and down arrows go from change to change.",سيرة {w}، والأحدث في الأعلى. سهما الأعلى والأسفل للتنقل بين التغييرات.,"name of the shape, for the screen reader"
+table,All changes of this word as a list ({n}),قائمة بكل تغييرات هذه الكلمة ({n}),opens the list
+t.date,Day,التاريخ,"list, column"
+t.uses,Count after it,العدد بعد التغيير,"list, column"
+t.msg,Message,وصف التغيير,"list, column"
+t.more,The list stops here at {n}. The program shows all of them.,تعرض القائمة {n} فقط، ويعرضها البرنامج كلها.,"list, end"
+last,The last lines before it went,آخر الأسطر قبل اختفائها,heading
+last.in,"{file}, line {n}, one change before",الملف {file}، السطر {n}، قبل التغيير مباشرة,below the last lines
+last.why,The change that took it out,التغيير الذي حذفها,heading beside the last lines
+last.not,This page does not hold the lines of this word. The program shows them:,لا تتضمن هذه الصفحة أسطر هذه الكلمة. ويعرضها البرنامج:,last lines are not in the page
+last.mail,"Mail addresses, full names of the authors and what looks like a password are hidden in these lines.",أُخفيت من هذه الأسطر عناوين البريد وأسماء المؤلفين الكاملة وما يشبه كلمات المرور.,below the last lines
 look,Words with a story,كلمات لها قصة,heading
-since,What came and what went,ما الذي جاء وما الذي ذهب,heading
+since,What came and what went,ما الذي ظهر وما الذي اختفى,heading
 since.from,Since version,منذ الإصدار,choice above the two lists
-since.new,Here for the first time,هنا لأول مرة,list
+since.new,Here for the first time,ظهرت لأول مرة,list
 since.gone,Gone,اختفت,list
 since.no,Nothing.,لا شيء.,list is empty
 since.rest,and {n} more,و{n} غيرها,end of a list
 out,What was not counted,ما الذي لم يُحسب,heading
-out.lead,A count here is the number of times the whole word stands in the files of one change. These files were left out for as long as they were here:,العدد هنا هو عدد مرات ورود الكلمة كاملة في ملفات التغيير الواحد. وهذه ملفات تُركت طوال مدة وجودها:,below the heading
-out.side,Side branches count from the change that brought them into the main line.,الفروع الجانبية تُحسب من لحظة ضمها إلى الخط الرئيسي.,below the list
-own,See the same for your own project,شاهد الشيء نفسه في مشروعك,heading
-own.lead,"One program, for every project with a git history. It only reads, and it works without the internet.",برنامج واحد لكل مشروع له سجل git. يقرأ فقط، ويعمل بلا إنترنت.,below the heading
-own.a,the life of a word,حياة كلمة,beside a command
-own.b,"why it went, with the last lines",لماذا اختفت، مع آخر الأسطر,beside a command
+out.lead,A count here is the number of times the whole word stands in the files of one change. These files were left out for as long as they were here:,العدد هنا هو عدد مرات ورود الكلمة كاملة في ملفات المشروع عند كل تغيير. وقد استُثنيت الملفات التالية طوال فترة وجودها:,below the heading
+out.side,Side branches count from the change that brought them into the main line.,تُحسب الفروع الجانبية من لحظة دمجها في الخط الرئيسي.,below the list
+own,See the same for your own project,جرّب ذلك على مشروعك,heading
+own.lead,"One program, for every project with a git history. It only reads, and it works without the internet.",برنامج واحد لكل مشروع له سجل Git. يقرأ فقط ولا يغيّر شيئًا، ويعمل دون إنترنت.,below the heading
+own.a,the life of a word,سيرة كلمة,beside a command
+own.b,"why it went, with the last lines",سبب اختفائها، مع آخر الأسطر,beside a command
 own.c,when the old name is gone,متى يختفي الاسم القديم,beside a command
-own.d,what is new since a version,ما الجديد منذ إصدار,beside a command
-copy,Copy the link,انسخ الرابط,button
-copied,Link copied,نُسخ الرابط,"button, after it"
-save,Save the picture,احفظ الصورة,button
-hash,"The word stands behind the # in the link, so it is not sent to any server.",الكلمة بعد علامة # في الرابط، فلا تُرسل إلى أي خادم.,below the buttons
+own.d,what is new since a version,الجديد منذ إصدار معيّن,beside a command
+copy,Copy the link,نسخ الرابط,button
+copied,Link copied,تم نسخ الرابط,"button, after it"
+save,Save the picture,حفظ الصورة,button
+hash,"The word stands behind the # in the link, so it is not sent to any server.",الكلمة مكتوبة بعد علامة # في الرابط، فلا تُرسل إلى أي خادم.,below the buttons
 foot,Free under the MIT licence. AI tools helped in the process.,مجاني برخصة MIT. ساعدت أدوات الذكاء الاصطناعي في العمل.,last line
-e.nogit,This folder has no git history.,لا سجل git في هذا المجلد.,page of an own project: no history
-e.nogit2,Start the program inside a project that uses git.,شغّل البرنامج داخل مشروع يستخدم git.,page of an own project: no history
-e.shallow,This copy holds only the newest changes ({n}). Older words may look new here.,هذه النسخة تحمل أحدث التغييرات فقط ({n}). وقد تبدو كلمات قديمة كأنها جديدة.,above the layers: shallow copy
-e.shallow2,Fetch the whole history:,اجلب السجل كاملًا:,above the layers: shallow copy
-e.replaced,This project replaces parts of its history (git replace or grafts). The original history was counted.,يستبدل هذا المشروع أجزاء من سجله (git replace أو grafts). وقد حُسب السجل الأصلي.,above the layers
-e.future,"The newest changes carry a day that has not come yet, because a clock was wrong. They are shown on the day on which this page was made.",تحمل أحدث التغييرات يومًا لم يأتِ بعد، لأن ساعة أحد الأجهزة كانت خاطئة. وهي معروضة في يوم صنع هذه الصفحة.,above the layers
-e.failed,The list of words did not load. Load the page again.,لم تصل قائمة الكلمات. حمّل الصفحة من جديد.,the list did not load
-e.broken,Something went wrong in this page. Load it again.,حدث خطأ في هذه الصفحة. حمّلها من جديد.,any other error
-e.form,This page and its list of words do not fit together. Load the page again.,هذه الصفحة وقائمة كلماتها من نسختين مختلفتين. حمّل الصفحة من جديد.,the list has a form that the page does not know
-wait,Unpacking the words ...,جارٍ فك ضغط الكلمات ...,before the first picture
-only,Only the files below these paths were counted:,حُسبت الملفات تحت هذه المسارات فقط:,above the layers: page made with --only
-e.old,"This browser is too old for this page. Safari 16.4, Firefox 113, Chrome 103 and newer ones can open it.",هذا المتصفح أقدم من أن يفتح هذه الصفحة. يفتحها Safari 16.4 وFirefox 113 وChrome 103 وما هو أحدث.,the browser cannot unpack the list
+e.nogit,This folder has no git history.,لا يوجد سجل Git في هذا المجلد.,page of an own project: no history
+e.nogit2,Start the program inside a project that uses git.,شغّل البرنامج داخل مشروع يستخدم Git.,page of an own project: no history
+e.shallow,This copy holds only the newest changes ({n}). Older words may look new here.,تتضمن هذه النسخة أحدث التغييرات فقط ({n})، وقد تبدو فيها كلمات قديمة كأنها جديدة.,above the layers: shallow copy
+e.shallow2,Fetch the whole history:,لجلب السجل كاملًا:,above the layers: shallow copy
+e.replaced,This project replaces parts of its history (git replace or grafts). The original history was counted.,يستبدل هذا المشروع أجزاء من سجله (git replace أو grafts). والأرقام هنا من السجل الأصلي.,above the layers
+e.future,"The newest changes carry a day that has not come yet, because a clock was wrong. They are shown on the day on which this page was made.",تحمل أحدث التغييرات تاريخًا لم يأتِ بعد، بسبب خطأ في ساعة أحد الأجهزة. ولذلك تظهر هنا في تاريخ إنشاء هذه الصفحة.,above the layers
+e.failed,The list of words did not load. Load the page again.,لم يكتمل تحميل قائمة الكلمات. أعد تحميل الصفحة.,the list did not load
+e.broken,Something went wrong in this page. Load it again.,حدث خطأ في هذه الصفحة. أعد تحميلها.,any other error
+e.form,This page and its list of words do not fit together. Load the page again.,هذه الصفحة وقائمة كلماتها من نسختين مختلفتين. أعد تحميل الصفحة.,the list has a form that the page does not know
+wait,Getting the words ready ...,جارٍ تجهيز الكلمات ...,before the first picture
+only,Only the files below these paths were counted:,لم تُحسب إلا الملفات ضمن هذه المسارات:,above the layers: page made with --only
+e.old,"This browser is too old for this page. Safari 16.4, Firefox 113, Chrome 103 and newer ones can open it.",متصفحك أقدم من أن يعرض هذه الصفحة. تعمل على Safari 16.4 وFirefox 113 وChrome 103 والإصدارات الأحدث.,the browser cannot unpack the list
 s.phrase,This page knows single words only. The program finds any piece of text:,تعرف هذه الصفحة الكلمات المفردة فقط. أما البرنامج فيبحث عن أي نص:,"story: more than one word, or signs"
-s.still,"{w} still stands {n} in files that are not counted, for example in {file}.",ولا تزال {w} واردة {n} في ملفات لا تُحسب، مثل {file}.,story: added when a word that is gone stands in a file that was left out
-s.still0,"{w} still stands in files that are not counted, for example in {file}.",ولا تزال {w} واردة في ملفات لا تُحسب، مثل {file}.,"story: the same without a number, because not all of these files could be read"
-s.maybe,Some files are not counted and could not be looked into. {w} may still stand there.,بعض الملفات لا تُحسب ولم يمكن البحث فيها. وقد تكون {w} ما زالت فيها.,story: added to every word that is gone when nobody can say more
-s.nocopy,"{w} is not in this copy, which holds only the newest changes ({n}).",ليست {w} في هذه النسخة التي تحمل أحدث التغييرات فقط ({n}).,"story: shallow copy, word not found"
-s.keys,"{w} looks like a key or a password. Such words are not in this page, so it cannot say whether it was here.",تبدو {w} مثل مفتاح أو كلمة مرور. لا تحمل هذه الصفحة كلمات كهذه، فلا يمكنها أن تقول هل كانت هنا.,story: a word that may have been hidden
-h.slow,No date: it does not get less steadily enough. In the last 12 months {a} went from {x} to {y}.,لا موعد: لا ينقص العدد بانتظام كافٍ. في آخر 12 شهرًا انخفضت {a} من {x} إلى {y}.,"when are we finished: it falls, but not in each quarter"
-h.old,"No date: this page ends on {date}, and it knows nothing after that day.",لا موعد: تنتهي هذه الصفحة عند {date}، ولا تعرف شيئًا بعد ذلك اليوم.,when are we finished: the newest change is older than three months
-h.ago,One year earlier the same rule said: between {from} and {to}.,وقبل سنة قال الحساب نفسه: بين {from} و{to}.,when are we finished: how good the rule was
-last.came,New in the same change,جديدة في التغيير نفسه,heading beside the last lines
-since.how,Sorted by the number of files. Words only in data and tests are not listed; typing them works.,الترتيب بحسب عدد الملفات. لا تُدرج الكلمات التي ترد في البيانات والاختبارات فقط، لكن يمكن كتابتها.,below the two lists
-out.lock,lists of versions that a program writes,قوائم إصدارات يكتبها برنامج,reason
+s.still,"{w} still stands {n} in files that are not counted, for example in {file}.",وما زالت {w} ترد {n} في ملفات مستثناة، مثل {file}.,story: added when a word that is gone stands in a file that was left out
+s.still0,"{w} still stands in files that are not counted, for example in {file}.",وما زالت {w} ترد في ملفات مستثناة، مثل {file}.,"story: the same without a number, because not all of these files could be read"
+s.maybe,Some files are not counted and could not be looked into. {w} may still stand there.,توجد ملفات مستثناة لم يمكن البحث فيها، وقد تكون {w} ما زالت فيها.,story: added to every word that is gone when nobody can say more
+s.nocopy,"{w} is not in this copy, which holds only the newest changes ({n}).",لا توجد {w} في هذه النسخة، فهي تتضمن أحدث التغييرات فقط ({n}).,"story: shallow copy, word not found"
+s.keys,"{w} looks like a key or a password. Such words are not in this page, so it cannot say whether it was here.",تشبه {w} مفتاحًا أو كلمة مرور. لا تتضمن هذه الصفحة كلمات كهذه، فلا يمكنها أن تقول هل وردت هنا.,story: a word that may have been hidden
+h.slow,No date: it does not get less steadily enough. In the last 12 months {a} went from {x} to {y}.,لا يمكن تقدير موعد: العدد لا ينقص بانتظام كافٍ. ففي آخر 12 شهرًا انخفض عدد {a} من {x} إلى {y}.,"when are we finished: it falls, but not in each quarter"
+h.old,"No date: this page ends on {date}, and it knows nothing after that day.",لا يمكن تقدير موعد: تنتهي بيانات هذه الصفحة في {date}، ولا تعرف ما حدث بعد ذلك.,when are we finished: the newest change is older than three months
+h.ago,One year earlier the same rule said: between {from} and {to}.,وقبل سنة كانت نتيجة الحساب نفسه: بين {from} و{to}.,when are we finished: how good the rule was
+last.came,New in the same change,جديد في التغيير نفسه,heading beside the last lines
+since.how,Sorted by the number of files. Words only in data and tests are not listed; typing them works.,الترتيب حسب عدد الملفات. الكلمات التي ترد في البيانات والاختبارات فقط لا تظهر هنا، لكن يمكنك كتابتها في الأعلى.,below the two lists
+out.lock,lists of versions that a program writes,قوائم إصدارات يولّدها برنامج,reason
 out.copies,folders with copies of other projects,مجلدات فيها نسخ من مشاريع أخرى,reason
-out.minified,files that are minified or have a very long line,ملفات مضغوطة أو فيها سطر طويل جدًا,reason
-out.binary,not text,ليست نصًا,reason
-out.large,larger than 2 MB,أكبر من 2 ميغابايت,reason
-out.missing,not in the copy from which this page was made,ليست في النسخة التي صُنعت منها هذه الصفحة,reason
-out.asked,left out on purpose for this page,تُركت عمدًا في هذه الصفحة,reason: --not
+out.minified,files that are minified or have a very long line,ملفات مصغّرة أو فيها سطر طويل جدًا,reason
+out.binary,not text,ملفات غير نصية,reason
+out.large,larger than 2 MB,ملفات أكبر من 2 ميغابايت,reason
+out.missing,not in the copy from which this page was made,ملفات غير موجودة في النسخة التي أُنشئت منها هذه الصفحة,reason
+out.asked,left out on purpose for this page,استُثنيت من هذه الصفحة عمدًا,reason: --not
 out.none,Nothing. Every file was counted.,لا شيء. حُسبت كل الملفات.,no file was left out
-g.cut,"{u}, then one change took out all of them.",وردت {u}، ثم أزالها تغيير واحد كلها.,"story below a small shape, found by the program"
-g.pair,"The old name, and a new one that came in the same change.",الاسم القديم، واسم جديد جاء في التغيير نفسه.,"story below a small shape, found by the program"
+g.cut,"{u}, then one change took out all of them.",وردت {u}، ثم حذفها كلها تغيير واحد.,"story below a small shape, found by the program"
+g.pair,"The old name, and a new one that came in the same change.",الاسم القديم، واسم جديد ظهر في التغيير نفسه.,"story below a small shape, found by the program"
 g.back,It left and came back {k}.,غابت ثم عادت {k}.,"story below a small shape, found by the program"
 g.notes,Notes for later.,ملاحظات مؤجلة.,"story below a small shape, found by the program"
-p.notice,Independent page. Not made or approved by the project.,صفحة مستقلة، لم يصنعها المشروع ولم يوافق عليها.,"public page, above the layers"
+p.notice,Independent page. Not made or approved by the project.,صفحة مستقلة، لم يُعدّها القائمون على المشروع ولم يعتمدوها.,"public page, above the layers"
 p.licence,Licence of the project: {l},رخصة المشروع: {l},"public page, below the notice"
-p.lines,This page shows no lines of code. The change in the project:,لا تعرض هذه الصفحة أسطر الشيفرة. التغيير في المشروع:,"public page, instead of the last lines"
-p.titles,"Messages are not shown here, because they can name people. The link leads to the change.",لا تُعرض الرسائل هنا، لأنها قد تذكر أسماء أشخاص. والرابط يقود إلى التغيير.,"public page, instead of the messages"
+p.lines,This page shows no lines of code. The change in the project:,لا تعرض هذه الصفحة أسطر الكود. التغيير في موقع المشروع:,"public page, instead of the last lines"
+p.titles,"Messages are not shown here, because they can name people. The link leads to the change.",لا تظهر أوصاف التغييرات هنا لأنها قد تذكر أسماء أشخاص. ويقودك الرابط إلى التغيير نفسه.,"public page, instead of the messages"
+wait.part,Getting this part of the words ...,جارٍ تحميل هذا الجزء من الكلمات ...,story: the part of the list with this word is on its way (pages on the web)
+e.disk,"This page loads its words in parts, and a browser does not allow that from the disk. Put the folder on a web server, or make a page in one file:",تحمّل هذه الصفحة كلماتها على أجزاء، ولا يسمح المتصفح بذلك من القرص. ضع المجلد على خادم ويب، أو أنشئ صفحة في ملف واحد:,"a page for the web, opened from the disk; before a command"
+e.script,This page needs JavaScript to draw. It runs only on your computer.,تحتاج هذه الصفحة إلى JavaScript كي ترسم. وهو يعمل على جهازك فقط.,the browser runs no script
+t.change,Change,التغيير,"list, column of a public page, which shows no messages"

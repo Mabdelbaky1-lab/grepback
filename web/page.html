@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html@HTML@>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="@RULE@">
-<title>@NAME@ - Grepback</title><meta name="description" content="Type any word. See its life in this project."><meta name="referrer" content="no-referrer">
+<title>@NAME@ - Grepback</title><meta name="description" content="@LEAD@">@LETTERS@<meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml;base64,@ICON@">
 <!-- The letters are Alyamama, Copyright The Alyamama Project Authors, SIL Open Font License 1.1, https://openfontlicense.org -->
 <style>@STYLE@</style>
-<header class="bar"><a class="home" href="#">@SIGN@<span>Grepback</span></a><a id="pname">@NAME@</a><span class="facts" id="facts"></span><a class="lang" id="lang" href="?lang=ar" hreflang="ar" lang="ar">العربية</a></header>
-<main><h1 class="lead" data-t="lead">Type any word. See its life in this project.</h1><div id="notice"></div><div id="status" class="hide" role="status"></div><div id="stage" class="stage"><p class="notice" id="wait" data-t="wait">Unpacking the words ...</p></div><noscript><p class="notice">This page needs JavaScript to draw. It runs only on your computer.</p></noscript>
+<header class="bar"><a class="home" href="#">@SIGN@<span>Grepback</span></a><a id="pname">@NAME@</a><span class="facts" id="facts"></span><a class="lang" id="lang" href="@OTHER@" hreflang="@TO@" lang="@TO@" data-t="lang"></a></header>
+<main><h1 class="lead" data-t="lead"></h1><div id="notice">@NOTICE@</div><div id="status" class="hide" role="status"></div><noscript><style>#stage{display:none}main section.own{visibility:visible!important}</style><p class="notice" data-t="e.script"></p></noscript>
+<div id="stage" class="stage n@COUNT@"><div id="wait"><div class="surface"><p data-t="wait"></p></div><div class="ground"></div></div></div>
 <div id="table"></div>
 <div class="tools"><button id="copy" type="button" data-t="copy"></button><button id="save" type="button" class="second" data-t="save"></button><p class="dim" id="hash" data-t="hash"></p></div>
 <section id="last" hidden></section>
@@ -16,6 +17,5 @@
 <section class="own"><h2 data-t="own"></h2><p data-t="own.lead"></p><dl class="cmds"><dt class="code">grepback useEffect</dt><dd data-t="own.a"></dd><dt class="code">grepback getUser --why</dt><dd data-t="own.b"></dd><dt class="code">grepback getUser --to fetchUser</dt><dd data-t="own.c"></dd><dt class="code">grepback --new v2.1</dt><dd data-t="own.d"></dd></dl></section>
 <section><h2 data-t="out"></h2><p data-t="out.lead"></p><ul id="left"></ul><p data-t="out.side"></p></section></main>
 <footer data-t="foot"></footer>
-<script type="text/plain" id="data">@DATA@</script>
-<script>@SCRIPT@</script>
+@DATA@<script>@SCRIPT@</script>
 </html>
