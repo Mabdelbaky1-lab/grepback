@@ -292,9 +292,13 @@ fn successors<'a>(word: &str, lost: i64, births: &'a [Birth]) -> Vec<&'a Birth> 
         .iter()
         .filter_map(|b| {
             let near = 100 * b.n.min(lost) / b.n.max(lost).max(1);
+            // The cheap question first: one change of a large project can bring a hundred thousand words.
+            if near < 20 {
+                return None;
+            }
             let same = alike(word, &b.word) as i64;
             // A name that has nothing in common must at least come as often as the other one went.
-            (same > 0 && near >= 20 || near >= 70 && lost >= 5).then_some((same * 100 + near, b))
+            (same > 0 || near >= 70 && lost >= 5).then_some((same * 100 + near, b))
         })
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.word.cmp(&b.1.word)));
@@ -384,7 +388,8 @@ pub fn tales(l: &List, s: &Segment, files: &Files, people: &People, lines: bool,
     }
     // An old name and the new one that came with the same change.
     let mut pairs = 0;
-    for f in falls.iter().filter(|f| f.lost >= 5 && f.files > 1) {
+    // The best ones stand first. Behind so many of them nothing comes that a person would call a story.
+    for f in falls.iter().filter(|f| f.lost >= 5 && f.files > 1).take(2000) {
         let Some(b) = successors(&f.word, f.lost, born(f.step))
             .into_iter()
             .find(|b| alike(&f.word, &b.word) > 1 && b.now > 0 && 2 * b.n >= f.lost)

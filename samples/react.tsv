@@ -6,7 +6,7 @@ mixins hooks	Two ways to share one behaviour between components.	طريقتان 
 Facebook Meta	The company that made React has a new name. In October 2022 one change wrote it into more than a thousand places.	غيّرت الشركة التي أنشأت React اسمها. وفي أكتوبر 2022 كتبه تغيير واحد في أكثر من ألف موضع.
 AsyncMode ConcurrentMode	One experiment, two names. A single change in September 2018 made the second out of the first.	تجربة واحدة باسمين. وفي سبتمبر 2018 حوّل تغيير واحد الاسم الأول إلى الثاني.
 expirationTime lanes	Two ways to say which update cannot wait.	طريقتان لتحديد التحديث الذي لا يحتمل الانتظار.
-useEvent useEffectEvent	One hook that got another name in December 2022, before it was finished.	هوك واحد تغيّر اسمه في ديسمبر 2022 قبل أن يكتمل.
+useEvent useEffectEvent	One hook that got another name in December 2022, before it was finished.	تغيّر اسم هذا الـ hook في ديسمبر 2022 قبل أن يكتمل.
 useSwipeTransition	An experiment for swiping with a finger. It was here for less than two months.	تجربة للسحب بالإصبع، بقيت هنا أقل من شهرين.
 __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE	A warning to everybody who looks inside, in its old and in its new words.	تحذير لكل من ينظر إلى الداخل، بصيغته القديمة ثم الجديدة.
 Rust	In June 2026 the compiler of React was carried over to this language. At most {u}.	نُقل مترجم React إلى هذه اللغة في يونيو 2026. الذروة: {u}.
