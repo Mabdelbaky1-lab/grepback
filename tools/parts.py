@@ -8,6 +8,7 @@ It is not a part of the program (`page::make_parts` is). It makes `samples/parts
 program: every word, change, version and last line of the parts must be the same as in the one file."""
 import base64, hashlib, json, os, re, struct, sys, zlib
 MAGIC = b"grepback page 2\n"
+ROOM = 128 << 10  # bytes of a file of words or last lines, as in page.rs
 unpack = lambda b: zlib.decompress(b, -15)
 def squeeze(b):
     z = zlib.compressobj(9, zlib.DEFLATED, -15)
@@ -30,16 +31,33 @@ def number(v):
     out.append(v)
     return bytes(out)
 
-def words_of(raw):
-    """Of each word in a block: its key, the bytes behind the key, in how many files, its changes [(step, change)]."""
+def words_of(raw, whole=True):
+    """Of each word in a block: its key, the bytes behind the key, in how many files, its changes [(step, change)].
+    Without `whole` the changes are only passed by."""
     t, last = Take(raw), b""
     while t.more():
         same = t.number(); last = last[:same] + t.bytes(t.number()); start = t.i
-        files, at, hits = t.number(), 0, []
-        for _ in range(t.number()):
-            v = t.number(); at += v >> 2; n = t.number() if v & 2 else 1
-            hits.append((at, -n if v & 1 else n))
-        yield last, raw[start:t.i], files, hits
+        files, at, hits, i = t.number(), 0, [], 0
+        n_hits = t.number(); i = t.i
+        # The one loop that runs for every change of a word, so it stands here and not in `Take`.
+        for _ in range(n_hits):
+            v = raw[i]; i += 1
+            if v > 127:
+                v &= 127; shift = 7
+                while True:
+                    x = raw[i]; i += 1; v |= (x & 127) << shift; shift += 7
+                    if x < 128: break
+            n = 1
+            if v & 2:
+                n = raw[i]; i += 1
+                if n > 127:
+                    n &= 127; shift = 7
+                    while True:
+                        x = raw[i]; i += 1; n |= (x & 127) << shift; shift += 7
+                        if x < 128: break
+            if whole: at += v >> 2; hits.append((at, -n if v & 1 else n))
+        t.i = i
+        yield last, raw[start:i], files, hits
 def block_of(words):
     out, last = b"", b""
     for k, rest in words:
@@ -52,13 +70,14 @@ def read_page(path):
     if not b.startswith(MAGIC): sys.exit("this is no page of form 2: " + path)
     base = 20 + struct.unpack("<I", b[16:20])[0]; head = json.loads(b[20:base])
     block = lambda at, n: unpack(b[base + at:base + at + n])
-    return head, [block(at, n) for _, at, n in head["word_blocks"]], [block(*x) for x in head["step_blocks"]], json.loads(block(*head["last_block"]))
+    return head, (block(at, n) for _, at, n in head["word_blocks"]), [block(*x) for x in head["step_blocks"]], json.loads(block(*head["last_block"]))
 def read_parts(folder):
     head = json.load(open(os.path.join(folder, "head.json"), encoding="utf-8")); known = {}
     if head.get("parts") is not True: sys.exit("head.json does not say that these are parts")
     def block(file, at, n):
         name = head["files"][file]
         if name not in known:
+            known.clear()  # the blocks of a file are read one after the other, and all files together are too much
             known[name] = open(os.path.join(folder, name + ".bin"), "rb").read()
             if name[2:] != hashlib.sha256(known[name]).hexdigest()[:16]: sys.exit("the name of %s does not fit its content" % name)
         if at + n > len(known[name]): sys.exit("a block behind the end of " + name)
@@ -66,7 +85,7 @@ def read_parts(folder):
     last = {"still": {}, "last": {}}
     for _, *where in head["last_blocks"]:
         for k, v in json.loads(block(*where)).items(): last[k].update(v)
-    return head, [block(*x[1:]) for x in head["word_blocks"]], [block(*x) for x in head["step_blocks"]], last
+    return head, (block(*x[1:]) for x in head["word_blocks"]), [block(*x) for x in head["step_blocks"]], last, lambda x: json.loads(block(*x[1:]))
 
 def since(tags, words):
     """What came for the first time and what went since a version, by the rule of the page (`since` in web/app.js): words of
@@ -83,7 +102,7 @@ def since(tags, words):
         out.append([step, name, sorted(came, key=order)[:18], len(came), sorted(gone, key=order)[:18], len(gone), *beside])
     return out
 
-def make(page, folder, block=24 << 10, room=256 << 10):
+def make(page, folder, block=24 << 10, room=ROOM):
     head, words, steps, last = read_page(page)
     files, data = [], []
     def store(letter, blocks, most):
@@ -120,32 +139,49 @@ def make(page, folder, block=24 << 10, room=256 << 10):
     print("%d words in %d blocks, %d files" % (len(every), len(word_blocks), len(files)))
 
 def compare(page, folder):
+    """Word by word, never all of them at once: Linux has millions, and their changes need more memory than a computer has."""
     one, parts = read_page(page), read_parts(folder); bad = []
     def same(what, a, b):
-        if a != b: bad.append(what)
-    words = [[w for b in x[1] for w in words_of(b)] for x in (one, parts)]
-    same("the words", *words)
+        if a != b and what not in bad: bad.append(what)
+    signs, sizes, last, count = [x[0].encode() for x in parts[0]["word_blocks"]], [], b"", 0
+    if signs != sorted(signs): bad.append("the order of the blocks")
+    def of_parts():
+        """The words of the parts. On the way: does the sign of each block stand between its neighbours, and how large is it?"""
+        nonlocal last
+        for sign, b in zip(signs, parts[1]):
+            size = 0
+            for k, (key_, rest, _, _) in enumerate(words_of(b, False)):
+                if k == 0: same("the sign of a block", last < sign <= key_, True)
+                same("the order of the words", last < key_, True)
+                sizes.append(size) if k and size > 24 << 10 else None
+                size += len(key_) // 2 + len(rest) + 2; last = key_
+                yield key_, rest
+    theirs, news, oldest = of_parts(), [], min([t[0] for t in one[0]["tags"][-12:]], default=0)
+    for k, rest, files, hits in (w for b in one[1] for w in words_of(b)):
+        same("the words", next(theirs, None), (k, rest)); count += 1
+        name = k[k.index(b"\0") + 1:].decode()
+        # Only a word that came or went since the oldest of these versions plays a part there.
+        if files and hits[-1][0] > oldest and (hits[0][0] > oldest or not sum(n for _, n in hits)): news.append((name, files, hits))
+    same("the words", next(theirs, None), None); same("the number of the words", count, one[0]["words"])
     same("the steps", b"".join(one[2]), b"".join(parts[2]))
     same("the last lines and what still stands", one[3], parts[3])
     for k in one[0]:
         if k not in ("word_blocks", "step_blocks", "last_block"): same("head: " + k, one[0][k], parts[0].get(k))
-    firsts = [x[0].encode() for x in parts[0]["word_blocks"]]
-    same("the first word of each block", firsts, [next(words_of(b))[0] for b in parts[1]])
-    same("the order of the words", [w[0] for w in words[1]], sorted(w[0] for w in words[1]))
-    keys = [x[0].encode() for x in parts[0]["last_blocks"]]
-    same("the order of the last blocks", keys, sorted(keys))
-    all_words = [(w[0][w[0].index(b"\0") + 1:].decode(), w[2], w[3]) for w in words[0]]
-    same("what came and went since a version", since(one[0]["tags"], all_words), parts[0]["since"])
+    keys, last = [x[0].encode() for x in parts[0]["last_blocks"]], b""
+    for sign, x in zip(keys, parts[0]["last_blocks"]):
+        mine = sorted(key(w) for part in parts[4](x).values() for w in part)
+        same("the sign of a block of last lines", last < sign <= mine[0], True); last = mine[-1]
+    same("what came and went since a version", since(one[0]["tags"], news), parts[0]["since"])
     on_disk = {f for f in os.listdir(folder) if f.endswith(".bin")}
     same("the files", {f + ".bin" for f in parts[0]["files"]}, on_disk)
     # The blocks of the parts are cut at 24 KB, so that the first picture of a large project comes soon on a phone network.
     # The sizes are guessed as page.rs does it; the last word may go beyond.
-    if any(sum(len(w[0]) // 2 + len(w[1]) + 2 for w in b[:-1]) > 24 << 10 for b in map(list, map(words_of, parts[1]))): bad.append("too large before squeezing: a block of words")
-    limit = {"s": 1 << 20, "w": 256 << 10, "l": 256 << 10}
+    if sizes: bad.append("too large before squeezing: a block of words")
+    limit = {"s": 1 << 20, "w": ROOM, "l": ROOM}
     for f in on_disk:
-        blocks = sum(1 for k in ("word_blocks", "step_blocks", "last_blocks") for x in parts[0][k] if parts[0]["files"][x[-3]] + ".bin" == f)
-        if os.path.getsize(os.path.join(folder, f)) > limit[f[0]] and blocks > 1: bad.append("too large: " + f)
-    print("%d words, %d steps, %d words with lines or places: %s" % (len(words[0]), one[0]["steps"], len(one[3]["last"]) + len(one[3]["still"]), "different: " + ", ".join(bad) if bad else "all the same"))
+        blocks = sum(1 for k in ("word_blocks", "step_blocks", "last_blocks") for x in parts[0][k] if parts[0]["files"][x[-3]] + ".bin" == f) if os.path.getsize(os.path.join(folder, f)) > limit[f[0]] else 0
+        if blocks > 1: bad.append("too large: " + f)
+    print("%d words, %d steps, %d words with lines or places: %s" % (count, one[0]["steps"], len(one[3]["last"]) + len(one[3]["still"]), "different: " + ", ".join(bad) if bad else "all the same"))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":
@@ -153,5 +189,5 @@ if __name__ == "__main__":
     for name in ("--block", "--file"):
         if name in a: k = a.index(name); size[name] = int(a[k + 1]); del a[k:k + 2]
     if len(a) != 3 or a[0] not in ("make", "compare"): sys.exit(__doc__)
-    if a[0] == "make": make(a[1], a[2], size.get("--block", 24 << 10), size.get("--file", 256 << 10))
+    if a[0] == "make": make(a[1], a[2], size.get("--block", 24 << 10), size.get("--file", ROOM))
     else: compare(a[1], a[2])

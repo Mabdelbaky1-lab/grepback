@@ -5,8 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       projects:
-        description: "names with spaces between them: git cpython react linux"
+        description: "names with spaces between them: git cpython react linux; page-NAME: how large is the page of a project of site/projects.json"
         default: "git cpython react"
+      least:
+        description: "page-NAME: words that were there so often at the same time, one page for each number"
+        default: "1"
+      words:
+        description: "page-NAME: what the page knows about these words"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -24,6 +30,8 @@ jobs:
         timeout-minutes: 38
         env:
           PROJECTS: ${{ inputs.projects }}
+          LEAST: ${{ inputs.least }}
+          WORDS: ${{ inputs.words }}
         run: |
           set +e
           {
@@ -39,6 +47,7 @@ jobs:
             for p in $PROJECTS; do
               [ "$(date +%s)" -gt $((DEADLINE - 180)) ] && { echo "no time left for $p"; continue; }
               case $p in
+                page-*)  WORK=$RUNNER_TEMP/sizes OUT=$PWD/lab/sizes proof/sizes.sh "${p#page-}" $LEAST ;;
                 git)     PLAIN=1 LOG=120 CHECK=500 WORDS=16 REGEX=0 proof/measure.sh git https://github.com/git/git.git 50 strbuf_addf sha1_to_hex hashmap_entry ;;
                 git-check) QUICK=1 CHECK=500 WORDS=16 REGEX=0 proof/measure.sh git https://github.com/git/git.git 50 strbuf_addf ;;
                 cpython) PLAIN=1 LOG=120 CHECK=700 WORDS=4 REGEX=0 proof/measure.sh cpython https://github.com/python/cpython.git 50 urlopen PyString_FromString asyncio ;;
@@ -51,6 +60,13 @@ jobs:
             done
           } 2>&1 | tee "$RUNNER_TEMP/log.txt"
           exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: heads-of-pages
+          path: lab/sizes
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Result
         if: always()
         env:

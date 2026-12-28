@@ -1,5 +1,5 @@
 //! Makes the page of a project twice, as one file and in parts, for `tools/parts.py compare`, and says how long each took:
-//! cargo run --release --example pages -- REPOSITORY NEW_FOLDER [--public] [--threads N] [--not PATH ...] [WORD ...]
+//! cargo run --release --example pages -- REPOSITORY NEW_FOLDER [--public] [--threads N] [--most BYTES] [--least N] [--not PATH ...] [WORD ...]
 use grepback_core::list::{List, Wish};
 use grepback_core::page::{make, make_parts, Options};
 use grepback_core::Progress;
@@ -15,6 +15,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--public" => o.public = true,
+            "--most" => o.most = args.next().unwrap_or_default().parse()?,
+            "--least" => o.least = args.next().unwrap_or_default().parse()?,
             "--threads" => p = Progress::new(args.next().unwrap_or_default().parse()?),
             "--not" => wish.not.push(args.next().unwrap_or_default()),
             _ => o.start.push(a),

@@ -114,7 +114,14 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
             });
         }
         let _end = End(&done);
-        reply(a, &p, out)
+        let code = reply(a, &p, out);
+        // What of it took how long. Only the measurements ask for it.
+        if std::env::var_os("GREPBACK_TIMES").is_some() {
+            for (stage, time) in p.times() {
+                eprintln!("{:8.2} s  {stage}", time.as_secs_f64());
+            }
+        }
+        code
     })
 }
 
@@ -1028,7 +1035,8 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
         }
     }
     let tales = a.tales.as_ref().map_or(Ok(vec![]), |f| tales(f))?;
-    let most = a.most.unwrap_or(24_000_000);
+    // One file is loaded whole. Of a page in parts nobody loads more than a few.
+    let most = a.most.unwrap_or(if parts { 250_000_000 } else { 24_000_000 });
     let o = page::Options {
         name: a.title.clone().unwrap_or(name),
         url: a.url.clone(),
@@ -1038,6 +1046,7 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
         public: a.public,
         licence: a.licence.clone(),
         most,
+        least: a.least.unwrap_or(1),
     };
     if parts {
         // Before the long work: can the page go there at all?

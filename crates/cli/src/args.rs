@@ -46,6 +46,7 @@ How it answers
   --json                          for programs
   --all                           --new: also data, tests, numbers and very short words
   --most N                        --new: so many words; --page: so many bytes
+  --least N                       --page: only words that were there N times at once
   --title, --url, --link, --tales FILE     --page: name, address, address of a change, own sentences
   --public, --licence TEXT        --page: for a project of others: no messages, no lines of code, and it says so
   --points N  --threads N  --ascii  --no-color
@@ -95,6 +96,7 @@ pub struct Args {
     pub public: bool,
     pub licence: Option<String>,
     pub most: Option<usize>,
+    pub least: Option<usize>,
     pub help: bool,
     pub version: bool,
 }
@@ -192,6 +194,7 @@ pub fn parse(given: impl Iterator<Item = String>) -> Result<Args, String> {
             "--public" => a.public = true,
             "--licence" => a.licence = Some(need()?),
             "--most" => a.most = Some(number(need()?)? as usize),
+            "--least" => a.least = Some(number(need()?)? as usize),
             _ => return Err(format!("unknown option {x}. A word that starts with a dash goes behind --")),
         }
         if value.is_some() {
@@ -206,6 +209,7 @@ pub fn parse(given: impl Iterator<Item = String>) -> Result<Args, String> {
         ("--url", a.url.is_some()),
         ("--link", a.link.is_some()),
         ("--tales", a.tales.is_some()),
+        ("--least", a.least.is_some()),
     ];
     if let Some((name, _)) = of_page.iter().find(|x| x.1 && a.command != "page") {
         return Err(format!("{name} belongs to --page: grepback --page FILE.html {name} ..."));
@@ -250,6 +254,7 @@ mod tests {
             "a --was --why",
             "a --not",
             "a --public",
+            "a --least 3",
             "a --why --licence MIT",
             "--new --title x",
             "--nonsense",

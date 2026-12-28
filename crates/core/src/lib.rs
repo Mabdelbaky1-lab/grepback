@@ -31,6 +31,7 @@ pub mod words;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -70,6 +71,7 @@ impl From<grepback_git::Error> for Error {
 pub struct Progress {
     pub threads: usize,
     stage: Mutex<&'static str>,
+    begun: Mutex<Vec<(&'static str, Instant)>>,
     done: AtomicUsize,
     all: AtomicUsize,
 }
@@ -83,6 +85,7 @@ impl Progress {
         Progress {
             threads: threads.max(1),
             stage: Mutex::new("starting"),
+            begun: Mutex::new(vec![("starting", Instant::now())]),
             done: AtomicUsize::new(0),
             all: AtomicUsize::new(0),
         }
@@ -91,6 +94,20 @@ impl Progress {
         self.done.store(0, Ordering::Relaxed);
         self.all.store(all, Ordering::Relaxed);
         *self.stage.lock().unwrap_or_else(|e| e.into_inner()) = stage;
+        self.begun.lock().unwrap_or_else(|e| e.into_inner()).push((stage, Instant::now()));
+    }
+    /// How long each part of the work took, in the order in which they began first. The last one lasts until now.
+    pub fn times(&self) -> Vec<(&'static str, Duration)> {
+        let all = self.begun.lock().unwrap_or_else(|e| e.into_inner());
+        let ends = all.iter().skip(1).map(|x| x.1).chain([Instant::now()]);
+        let mut out: Vec<(&'static str, Duration)> = vec![];
+        for ((stage, from), to) in all.iter().zip(ends) {
+            match out.iter_mut().find(|x| x.0 == *stage) {
+                Some(x) => x.1 += to - *from,
+                None => out.push((stage, to - *from)),
+            }
+        }
+        out
     }
     /// What it does now, how much of it is done, how much there is.
     pub fn now(&self) -> (&'static str, usize, usize) {

@@ -153,20 +153,54 @@ fn a_page_in_parts() {
     let o = Options { name: "x".into(), most: 1 << 24, ..Options::default() };
     let files = make_parts(&all, &o, &Progress::new(3)).unwrap();
     assert_eq!(files, make_parts(&all, &o, &Progress::new(1)).unwrap());
-    // The block of a start word is a file by itself: never more than one block of 48 KB.
-    let small =
-        |files: &[(String, Vec<u8>)]| files.iter().filter(|f| f.0.starts_with("w-") && f.1.len() < 48 << 10).count();
+    // The block of a start word is a file by itself, so the first picture does not wait for its neighbours.
+    let head_of = |files: &[(String, Vec<u8>)]| {
+        String::from_utf8(files.iter().find(|f| f.0 == "head.json").unwrap().1.clone()).unwrap()
+    };
+    let alone = |files: &[(String, Vec<u8>)], word: &str| {
+        let head = head_of(files);
+        let mut one = files.iter().filter(|f| f.0.starts_with("w-") && head.contains(&format!(",0,{}]", f.1.len())));
+        one.any(|f| holds(&open(&f.1), &format!("\0{word}")))
+    };
     let word = text[360_000..].lines().nth(1).unwrap()[..12].to_string();
-    let two = Options { start: vec!["src".into(), word], ..o.clone() };
+    let two = Options { start: vec!["1".into(), word.clone()], ..o.clone() };
     let two = make_parts(&all, &two, &Progress::new(3)).unwrap();
-    assert_eq!(small(&two), small(&files) + 1);
+    assert!(alone(&two, "1") && alone(&two, &word) && !alone(&files, &word));
+    let blocks = |files: &[(String, Vec<u8>)]| files.iter().filter(|f| f.0.starts_with("w-")).count();
+    assert!(blocks(&two) > blocks(&files));
     let head = String::from_utf8(files.iter().find(|f| f.0 == "head.json").unwrap().1.clone()).unwrap();
     let words = files.iter().filter(|f| f.0.starts_with("w-")).count();
     assert!(words > 1, "{words}");
     for (name, data) in files.iter().filter(|f| f.0 != "head.json") {
-        assert!(data.len() <= if name.starts_with('s') { 1 << 20 } else { 256 << 10 }, "{name}");
+        assert!(data.len() <= if name.starts_with('s') { 1 << 20 } else { 128 << 10 }, "{name}");
         let sum = Oid::new(&sha256(data)).hex(OidKind::Sha256);
         assert_eq!(name[2..], format!("{}.bin", &sum[..16]));
         assert!(head.contains(&name[..18]));
     }
+}
+
+/// Rare words are left out when somebody wants it or when there is no room, and the head says from which number on.
+#[test]
+fn rare_words_can_stay_out() {
+    let l = Lab::init("rare", &[]);
+    let line = |n: usize| (1..=n).map(|k| format!("word_{k:03} ").repeat(k) + "\n").collect::<String>();
+    l.write("a.txt", line(60).as_bytes());
+    l.commit("sixty words, the first one once, the last one sixty times");
+    let all = list(&l.0, &Wish::default()).unwrap();
+    let page = |most, least| {
+        let o = Options { name: "x".into(), most, least, ..Options::default() };
+        read(&make(&all, &o, &Progress::new(2)).unwrap())
+    };
+    let (head, blocks) = page(1 << 24, 0);
+    assert!(head.contains("\"min_peak\":1,") && head.contains("\"words\":60,") && holds(&blocks, "word_001\0word_001"));
+    let (head, blocks) = page(1 << 24, 7);
+    assert!(head.contains("\"min_peak\":7,") && head.contains("\"words\":54,"), "{head}");
+    assert!(holds(&blocks, "word_007\0word_007") && !holds(&blocks, "word_006"));
+    // Too small for all of them: the commonest stay, and the size is kept.
+    let (head, blocks) = page(300, 0);
+    let least: usize = head.split("\"min_peak\":").nth(1).unwrap().split(',').next().unwrap().parse().unwrap();
+    assert!(least > 1 && head.contains(&format!("\"words\":{},", 61 - least)), "{head}");
+    assert!(!holds(&blocks, "word_001") && holds(&blocks, "word_060"));
+    // No room at all is no reason to run for ever.
+    assert!(page(0, 0).0.contains("\"words\":"));
 }

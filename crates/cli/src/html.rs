@@ -191,6 +191,7 @@ mod tests {
             public: true,
             licence: Some("LGPL-2.1 <or later>".into()),
             most: 1 << 20,
+            least: 1,
         }
     }
     /// What a browser would fetch by itself, or a way out.

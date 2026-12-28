@@ -118,6 +118,7 @@ fn only_reads_and_tells_no_secrets() {
         public: false,
         licence: None,
         most: 1 << 20,
+        least: 1,
     };
     let data = grepback_core::page::make(&l, &o, &Default::default()).unwrap();
     let (head_text, all) = opened(&data);
@@ -427,6 +428,7 @@ fn a_page_holds_no_password() {
                 public: false,
                 licence: None,
                 most: 1 << 20,
+                least: 1,
             };
             let (head, all) = opened(&grepback_core::page::make(&l, &o, &Default::default()).unwrap());
             assert!(head.contains("\"hidden_keys\":1") && all.contains("another"), "{head}");

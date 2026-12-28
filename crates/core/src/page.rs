@@ -31,9 +31,12 @@ pub const FORM: i64 = 2;
 /// smaller there.
 const BLOCK: usize = 48 << 10;
 const PART_BLOCK: usize = 24 << 10;
+/// One of so many blocks is squeezed to guess how large all of them become.
+const TASTE: usize = 32;
 const STEPS: usize = 256;
-/// Bytes of a file of a page in parts. The steps are loaded all together, so their files may be larger.
-const FILE: usize = 256 << 10;
+/// Bytes of a file of a page in parts. A word can need three of them: its own, the next one, and the one with its last
+/// lines. The steps are loaded all together, so their files may be larger.
+const FILE: usize = 128 << 10;
 const STEP_FILE: usize = 1 << 20;
 /// For so many versions a page in parts says what came and what went.
 const VERSIONS: usize = 12;
@@ -57,6 +60,8 @@ pub struct Options {
     pub licence: Option<String>,
     /// The file must not be larger than this. Rare words are left out first, and the head says so.
     pub most: usize,
+    /// Words that never stood there so often at the same time are left out. 0 and 1: every word stays.
+    pub least: usize,
 }
 
 /// The order of words in the file: upper and lower case side by side.
@@ -186,15 +191,21 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
     let versions = version::best(&tags);
     let newest = if parts { &versions[versions.len().saturating_sub(VERSIONS)..] } else { &[] };
     let block = if parts { PART_BLOCK } else { BLOCK };
-    let mut min_peak = 1;
+    let all = all_words(s, files.as_ref(), &people, o.least, newest, p)?;
+    let room = o.most.saturating_sub(steps.iter().map(Vec::len).sum());
+    let mut min_peak = o.least.max(1);
+    // Squeezing is the long part of the work. So a few blocks tell first how small they become, and a guess that was wrong
+    // is made right with what was seen.
+    let mut seen = squeeze(&all, min_peak, block, TASTE, p)?;
     loop {
-        let words = word_blocks(s, files.as_ref(), &people, min_peak, newest, block, p)?;
-        let size = words.blocks.iter().map(|b| b.1.len()).sum::<usize>() + steps.iter().map(Vec::len).sum::<usize>();
-        if size > o.most && min_peak < 1 << 20 {
-            // Half as many words need roughly half the room.
-            min_peak = (min_peak + 1).max(min_peak * size / o.most * 3 / 4);
+        min_peak = least_that_fits(&all, min_peak, room, seen.raw, seen.size());
+        let made = squeeze(&all, min_peak, block, 1, p)?;
+        if made.size() > room && min_peak < 1 << 20 {
+            min_peak += 1;
+            seen = made;
             continue;
         }
+        let words = Words::of(all, made.blocks, min_peak, newest.len());
         let last = t.last;
         return Ok(Page { words, steps, versions, start, tales, still, whole, last, min_peak, unmerged });
     }
@@ -318,8 +329,8 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
             at += b.len();
         };
         j.key("word_blocks").list(|j| {
-            for (first, b) in &x.words.blocks {
-                j.list(|j| place(j.text(&String::from_utf8_lossy(first)), b));
+            for b in &x.words.blocks {
+                j.list(|j| place(j.text(&String::from_utf8_lossy(&b.first)), &b.data));
             }
         });
         j.key("steps_per_block").number(STEPS as i64);
@@ -333,7 +344,7 @@ pub fn make(l: &List, o: &Options, p: &Progress) -> Result<Vec<u8>, Error> {
     let mut out = MAGIC.to_vec();
     out.extend_from_slice(&(j.out.len() as u32).to_le_bytes());
     out.extend_from_slice(j.out.as_bytes());
-    x.words.blocks.iter().for_each(|b| out.extend_from_slice(&b.1));
+    x.words.blocks.iter().for_each(|b| out.extend_from_slice(&b.data));
     x.steps.iter().for_each(|b| out.extend_from_slice(b));
     out.extend_from_slice(&more);
     Ok(out)
@@ -412,9 +423,18 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
     let first = |firsts: Vec<&[u8]>| -> Vec<usize> {
         start.iter().filter_map(|w| firsts.partition_point(|b| *b <= &w[..]).checked_sub(1)).collect()
     };
-    let alone = first(x.words.blocks.iter().map(|b| b.0.as_slice()).collect());
-    let words = parts.put('w', x.words.blocks.iter().map(|b| b.1.as_slice()), FILE, &alone);
-    let alone = first(groups.iter().map(|g| g[0].0.as_slice()).collect());
+    let alone = first(x.words.blocks.iter().map(|b| b.sign.as_slice()).collect());
+    let words = parts.put('w', x.words.blocks.iter().map(|b| b.data.as_slice()), FILE, &alone);
+    let mut before: &[u8] = &[];
+    let signs: Vec<Vec<u8>> = groups
+        .iter()
+        .map(|g| {
+            let s = sign(before, &g[0].0);
+            before = &g[g.len() - 1].0;
+            s
+        })
+        .collect();
+    let alone = first(signs.iter().map(Vec::as_slice).collect());
     let lines = parts.put('l', lines.iter().map(Vec::as_slice), FILE, &alone);
     let mut j = Json::default();
     let three = |j: &mut Json, x: &[usize; 3]| {
@@ -433,14 +453,14 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
                 j.text(&f.0);
             })
         });
-        j.key("word_blocks").list(|j| x.words.blocks.iter().zip(&words).for_each(|(b, x)| found(j, &b.0, x)));
+        j.key("word_blocks").list(|j| x.words.blocks.iter().zip(&words).for_each(|(b, x)| found(j, &b.sign, x)));
         j.key("steps_per_block").number(STEPS as i64);
         j.key("step_blocks").list(|j| {
             for x in &steps {
                 j.list(|j| three(j, x));
             }
         });
-        j.key("last_blocks").list(|j| groups.iter().zip(&lines).for_each(|(g, x)| found(j, &g[0].0, x)));
+        j.key("last_blocks").list(|j| signs.iter().zip(&lines).for_each(|(s, x)| found(j, s, x)));
         j.key("since").list(|j| {
             let newest = &x.versions[x.versions.len() - x.words.since.len()..];
             for (v, [came, gone]) in newest.iter().zip(&x.words.since) {
@@ -485,13 +505,20 @@ fn most_used(s: &Segment, files: Option<&Files>, people: &People, p: &Progress) 
 
 /// The words of a page.
 struct Words {
-    /// The key of the first word, and the block.
-    blocks: Vec<(Vec<u8>, Vec<u8>)>,
+    blocks: Vec<Block>,
     count: usize,
     /// So many words look like a key or a password and are not in it.
     hidden: usize,
     /// For each version that was asked for: what came for the first time after it, and what went.
     since: Vec<[(Top, usize); 2]>,
+}
+struct Block {
+    /// The key of the first word.
+    first: Vec<u8>,
+    /// The shortest beginning of it that stands behind every word of the block before. It finds the block as well, and a
+    /// page with ten thousand blocks loads all of these signs before its first picture.
+    sign: Vec<u8>,
+    data: Vec<u8>,
 }
 /// The first words of a list, each with a number and the number of its files.
 type Top = Vec<(String, i64, u32)>;
@@ -523,25 +550,42 @@ impl News {
     }
 }
 
-/// Each word: bytes shared with the key before, the rest of the key, in how many files written by hand it stood
-/// (0: the page never brings it up), how many times its number changed, and the changes as in [`pack::hits`].
-fn word_blocks(
+/// A word as the page has it.
+struct One {
+    key: Vec<u8>,
+    /// What stands behind the key in a block.
+    rest: Vec<u8>,
+    news: Option<News>,
+    peak: i64,
+    /// It looks like a key or a password, so only its number is said.
+    hidden: bool,
+}
+impl One {
+    /// About so many bytes in a block: a neighbour has half of the key already.
+    fn size(&self) -> usize {
+        self.key.len() / 2 + self.rest.len() + 2
+    }
+}
+
+/// Every word that was there `least` times at the same time: in how many files written by hand it stood (0: the page never
+/// brings it up), how many times its number changed, and the changes as in [`pack::hits`]. In the order of the keys.
+fn all_words(
     s: &Segment,
     files: Option<&Files>,
     people: &People,
-    min_peak: usize,
+    least: usize,
     versions: &[Version],
-    block: usize,
     p: &Progress,
-) -> Result<Words, Error> {
+) -> Result<Vec<One>, Error> {
     p.start("making the page", s.blocks().div_ceil(64));
-    let found = story::all_lives(s, p, |e, hits| {
-        if min_peak > 1 && Life::of(&hits).peak.1 < min_peak as i64 {
+    let mut all = story::all_lives(s, p, |e, hits| {
+        let peak = Life::of(&hits).peak.1;
+        if peak < least as i64 {
             return None;
         }
         let word = String::from_utf8_lossy(&e.word);
         if secret::is_secret(&word) || people.hidden.contains(word.as_ref()) {
-            return Some(None);
+            return Some(One { key: key(&word), rest: vec![], news: None, peak, hidden: true });
         }
         let n = files.map_or(1, |f| f.get(&e.word).copied().unwrap_or(0));
         let quiet = !story::is_name(&word) || people.parts.contains(word.as_ref());
@@ -549,55 +593,111 @@ fn word_blocks(
         pack::number(&mut rest, if quiet { 0 } else { n as u64 });
         pack::number(&mut rest, hits.len() as u64);
         pack::hits(&mut rest, hits.iter().copied());
+        rest.shrink_to_fit();
         let news = if quiet { None } else { News::of(&word, n, &hits, versions) };
-        Some(Some((key(&word), rest, news)))
+        Some(One { key: key(&word), rest, news, peak, hidden: false })
     })?;
-    let mut all: Vec<(Vec<u8>, Vec<u8>)> = Vec::with_capacity(found.len());
-    let mut news = vec![];
-    let mut hidden = 0;
-    for x in found {
-        match x {
-            Some((key, rest, n)) => {
-                all.push((key, rest));
-                news.extend(n);
-            }
-            None => hidden += 1,
+    all.sort_unstable_by(|a, b| a.key.cmp(&b.key));
+    Ok(all)
+}
+
+/// The lowest height, from `from` on, with which all words that reached it need at most `room`, when `raw` bytes become
+/// `size` bytes.
+fn least_that_fits(all: &[One], from: usize, room: usize, raw: usize, size: usize) -> usize {
+    let mut of: BTreeMap<i64, usize> = BTreeMap::new();
+    all.iter().filter(|w| !w.hidden).for_each(|w| *of.entry(w.peak).or_default() += w.size());
+    let mut sum = 0;
+    let mut least = None;
+    for (peak, n) in of.iter().rev() {
+        sum += n;
+        if sum as u128 * size as u128 > room as u128 * raw.max(1) as u128 {
+            break;
         }
+        least = Some(*peak as usize);
     }
-    all.sort_unstable();
-    let words = all.len();
+    // When everything fits, the limit stays where it was. When nothing does, only the commonest words are left.
+    let lowest = of.keys().next().map_or(1, |k| *k as usize);
+    let common = of.keys().next_back().map_or(1, |k| *k as usize);
+    match least {
+        Some(k) if k <= from.max(lowest) => from,
+        Some(k) => k,
+        None => common.max(from),
+    }
+}
+
+struct Squeezed {
+    blocks: Vec<Block>,
+    /// Bytes before it.
+    raw: usize,
+}
+impl Squeezed {
+    fn size(&self) -> usize {
+        self.blocks.iter().map(|b| b.data.len()).sum()
+    }
+}
+/// The words of at least this height in blocks. For each word: bytes shared with the key before, the rest of the key, and
+/// [`One::rest`]. `every`: only one of so many blocks.
+fn squeeze(all: &[One], min_peak: usize, block: usize, every: usize, p: &Progress) -> Result<Squeezed, Error> {
+    let all: Vec<&One> = all.iter().filter(|w| !w.hidden && w.peak >= min_peak as i64).collect();
     let mut cuts = vec![0];
     let mut size = 0;
-    for (k, (a, b)) in all.iter().enumerate() {
-        size += a.len() / 2 + b.len() + 2;
+    for (k, w) in all.iter().enumerate() {
+        size += w.size();
         if size > block {
             cuts.push(k + 1);
             size = 0;
         }
     }
-    cuts.push(words);
+    cuts.push(all.len());
     cuts.dedup();
-    p.start("squeezing the page", cuts.len() - 1);
-    let mut blocks = each(p, cuts.len() - 1, |todo| {
+    let blocks = cuts.len() - 1;
+    p.start("squeezing the page", blocks.div_ceil(every));
+    let found = each(p, blocks.div_ceil(every), |todo| {
         let mut out = vec![];
         while let Some(k) = todo.next() {
+            let k = k * every;
+            let mine = &all[cuts[k]..cuts[k + 1]];
             let mut raw = vec![];
             let mut last: &[u8] = &[];
-            for (key, rest) in &all[cuts[k]..cuts[k + 1]] {
+            for One { key, rest, .. } in mine {
                 let shared = last.iter().zip(key).take_while(|(a, b)| a == b).count();
                 pack::number(&mut raw, shared as u64);
                 pack::text(&mut raw, &key[shared..]);
                 raw.extend_from_slice(rest);
                 last = key;
             }
-            out.push((k, (all[cuts[k]].0.clone(), deflate(&raw))));
+            let first = mine[0].key.clone();
+            let sign = sign(cuts[k].checked_sub(1).map_or(&[], |n| &all[n].key), &first);
+            let raw_size = mine.iter().map(|w| w.size()).sum::<usize>();
+            out.push((k, raw_size, Block { first, sign, data: deflate(&raw) }));
         }
         Ok(out)
     })?;
-    let mut blocks: Vec<_> = blocks.iter_mut().flat_map(std::mem::take).collect();
-    blocks.sort_unstable_by_key(|b| b.0);
-    let since = (0..versions.len()).map(|k| [false, true].map(|gone| News::since(&news, k, gone))).collect();
-    Ok(Words { blocks: blocks.into_iter().map(|b| b.1).collect(), count: words, hidden, since })
+    let mut found: Vec<_> = found.into_iter().flatten().collect();
+    found.sort_unstable_by_key(|b| b.0);
+    let raw = found.iter().map(|b| b.1).sum();
+    Ok(Squeezed { blocks: found.into_iter().map(|b| b.2).collect(), raw })
+}
+/// The shortest beginning of `key` that comes behind `before` and does not end inside of a letter.
+fn sign(before: &[u8], key: &[u8]) -> Vec<u8> {
+    let same = before.iter().zip(key).take_while(|(a, b)| a == b).count();
+    let end = (same + 1..key.len()).find(|&n| key[n] & 0xC0 != 0x80).unwrap_or(key.len());
+    key[..end].to_vec()
+}
+impl Words {
+    fn of(all: Vec<One>, blocks: Vec<Block>, min_peak: usize, versions: usize) -> Words {
+        let (mut count, mut hidden, mut news) = (0, 0, vec![]);
+        for w in all.into_iter().filter(|w| w.peak >= min_peak as i64) {
+            if w.hidden {
+                hidden += 1;
+            } else {
+                count += 1;
+                news.extend(w.news);
+            }
+        }
+        let since = (0..versions).map(|k| [false, true].map(|gone| News::since(&news, k, gone))).collect();
+        Words { blocks, count, hidden, since }
+    }
 }
 
 /// Each step: 5 bytes of its name, seconds since the step before, merge or not, title. The first gap counts from 1970.
@@ -637,4 +737,25 @@ pub fn base64(b: &[u8]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sign;
+    #[test]
+    fn a_sign_stands_between_two_words() {
+        for (before, key, want) in [
+            ("", "abc\0abc", "a"),
+            ("abc\0abc", "abd\0abd", "abd"),
+            ("ab\0ab", "abc\0abc", "abc"),
+            ("abc\0Abc", "abc\0abc", "abc\0a"),
+            // Never half of a letter.
+            ("e\0e", "\u{e9}\0\u{e9}", "\u{e9}"),
+            ("\u{e8}\0\u{e8}", "\u{e9}\0\u{e9}", "\u{e9}"),
+        ] {
+            let s = sign(before.as_bytes(), key.as_bytes());
+            assert_eq!(String::from_utf8_lossy(&s), want);
+            assert!(before.as_bytes() < &s[..] && s[..] <= *key.as_bytes());
+        }
+    }
 }
