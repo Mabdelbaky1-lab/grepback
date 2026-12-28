@@ -40,7 +40,7 @@ With the main branch in place of a number it also shows the new lines. For that,
 
 - **Ready to run**, for Mac, Windows and Linux: [the newest release](https://github.com/Mabdelbaky1-lab/grepback/releases/latest). Unpack it and put `grepback` where your other programs are. It carries no paid signature, so Mac and Windows warn when it came through a browser. The next way has no warning.
 - **With Rust:** `cargo install --locked --git https://github.com/Mabdelbaky1-lab/grepback grepback`
-- **From the source,** with a page to look at (`lab/page.html`): `./build.sh`. It needs Rust and Python, no other library; tried with Rust 1.101.
+- **From the source,** with a page to look at (`lab/page.html`): `./build.sh`. It needs Rust and Python, no other library; tried with Rust 1.101, and it should work from 1.82 on.
 
 Then try it on the project in the picture:
 
@@ -64,12 +64,14 @@ grepback Boston --why
 
 Git stores most versions of a file as a difference to another one. Grepback reads these differences and counts all words of the history at once: [how it works, on one page](docs/how.md).
 
-| Apple M5, 28 December 2026, an invented history of 40,000 changes | Time |
+| The history of git itself, 24,652 changes; Apple M5, 10 processors, 28 December 2026 | Time |
 |---|---|
-| Grepback, the first question (it counts all words) | 0.3 s |
-| Grepback, every later question | 0.007 s |
-| `git log -S`, each question | 1.9 s |
-| `git log -S`, shared by ten processes | 0.4 s |
+| Grepback, the first question (it counts all words) | 1.3 s |
+| Grepback, every later question | 0.02 s |
+| `git log -S`, each question | 4.6 s |
+| `git log -S`, shared by ten processes, each question | 1.1 s |
+
+The middle of five runs, made with `proof/times.py`.
 
 ---
 

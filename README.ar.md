@@ -50,7 +50,7 @@ grepback Boston
 
 - **جاهز للتشغيل** على Mac وWindows وLinux: <a href="https://github.com/Mabdelbaky1-lab/grepback/releases/latest">أحدث إصدار</a>. فُكّ ضغطه وضع <code dir="ltr">grepback</code> حيث توجد برامجك الأخرى. لا يحمل توقيعًا مدفوعًا، لذلك يحذّر Mac وWindows منه إن نُزّل عبر المتصفح. والطريقة التالية بلا تحذير.
 - **باستخدام Rust:** <code dir="ltr">cargo install --locked --git https://github.com/Mabdelbaky1-lab/grepback grepback</code>
-- **من المصدر،** مع صفحة للمشاهدة (<code dir="ltr">lab/page.html</code>): <code dir="ltr">./build.sh</code>. يحتاج إلى Rust وPython بلا أي مكتبة أخرى، وجُرّب مع Rust 1.101.
+- **من المصدر،** مع صفحة للمشاهدة (<code dir="ltr">lab/page.html</code>): <code dir="ltr">./build.sh</code>. يحتاج إلى Rust وPython بلا أي مكتبة أخرى، وجُرّب مع Rust 1.101، ويُفترض أن يعمل من 1.82.
 
 ثم جرّبه على المشروع الظاهر في الصورة:
 
@@ -78,12 +78,14 @@ grepback Boston --why
 
 يحفظ git معظم نسخ الملف على شكل فروق عن نسخة أخرى. ويقرأ Grepback هذه الفروق ويعدّ كلمات السجل كلها دفعة واحدة: <a href="docs/how.md">الشرح في صفحة واحدة، بالإنجليزية</a>.
 
-| ‏Apple M5، ‏28 ديسمبر 2026، سجل مُختلَق من 40,000 تغيير | الزمن |
+| سجل git نفسه، 24,652 تغييرًا، على Apple M5 بعشرة معالجات، 28 ديسمبر 2026 | الزمن |
 |---|---|
-| Grepback، السؤال الأول (يعدّ الكلمات كلها) | 0.3 ثانية |
-| Grepback، كل سؤال بعده | 0.007 ثانية |
-| <code dir="ltr">git log -S</code>، كل سؤال | 1.9 ثانية |
-| <code dir="ltr">git log -S</code> موزّعًا على عشر عمليات | 0.4 ثانية |
+| Grepback، السؤال الأول (يعدّ الكلمات كلها) | 1.3 ثانية |
+| Grepback، كل سؤال بعده | 0.02 ثانية |
+| <code dir="ltr">git log -S</code>، كل سؤال | 4.6 ثانية |
+| <code dir="ltr">git log -S</code> موزّعًا على عشر عمليات، كل سؤال | 1.1 ثانية |
+
+الوسط من خمس مرات، بالبرنامج <code dir="ltr">proof/times.py</code>.
 
 ---
 

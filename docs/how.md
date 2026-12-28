@@ -37,12 +37,15 @@ This is done **for all words at once**, once for each stored recipe. How often i
 
 The recipes alone make the counting 1.4 to 3.3 times as fast as reading each different version once. The larger part of the speed has two other reasons: all words are counted together instead of one word again and again, and all processors help. For a single question git alone is often as quick.
 
-| Apple M5, 10 processors, 28 December 2026 | python-stdnum, 871 changes | an invented history, 40,000 changes |
+| Apple M5, 10 processors, 28 December 2026 | python-stdnum, 871 changes | git itself, 24,652 changes |
 |---|---|---|
-| Grepback: all words, and the first question | 48 ms | 309 ms |
-| Grepback: every later question | 4 ms | 7 ms |
-| `git log -S`, one word | 86 ms | 1,853 ms |
-| `git log -S`, one word, shared by ten processes | 46 ms | 411 ms |
+| Grepback: all words, and the first question | 58 ms | 1,334 ms |
+| the same with one thread | 149 ms | 5,480 ms |
+| Grepback: every later question | 9 ms | 19 ms |
+| `git log -S`, one word | 108 ms | 4,598 ms |
+| `git log -S`, one word, shared by ten processes | 64 ms | 1,100 ms |
+
+The middle of five runs, other programs were open. git got the same line of history and the same word (`Boston`, `sha1_to_hex`). Measure it yourself: `proof/times.py`.
 
 It still has to unpack the texts: a recipe says what was copied, not what was left out. What it saves is cutting them into words and counting.
 
