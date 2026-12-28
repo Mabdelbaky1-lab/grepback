@@ -15,6 +15,7 @@ grepback: type any word and see its life in a project
   grepback WORD [WORD ...] --was  one short answer: is it here, was it here, why did it go
   grepback --new [WHEN]           what came for the first time and what went (default: 7d)
   grepback --page FILE.html       the whole history as one page, for any browser
+  grepback --page FOLDER/         the same in parts, for the web: it loads only what it shows
 
 For build machines (they end with 1 when there is more of it than allowed)
   grepback OLD --at-most N        not more than N times
@@ -35,6 +36,7 @@ Which history
   -C DIR                          the project (default: this folder)
   --tip REV                       a branch, version or commit instead of the newest change
   --only PATH                     only files below this path (can be given again)
+  --not PATH                      no files below this path (can be given again)
   --with KIND[,KIND]              count also: lock, copies, minified, binary, large, or all
   --without missing               leave out versions of files that are not on this computer
   --left-out                      the files that were not counted, and why
@@ -44,6 +46,7 @@ How it answers
   --all                           --new: also data, tests, numbers and very short words
   --most N                        --new: so many words; --page: so many bytes
   --title, --url, --link, --tales FILE     --page: name, address, address of a change, own sentences
+  --public, --licence TEXT        --page: for a project of others: no messages, no lines of code, and it says so
   --points N  --threads N  --ascii  --no-color
 
 The list of words

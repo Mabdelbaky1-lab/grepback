@@ -318,7 +318,7 @@ fn one(l: &List, a: &Args, dates: &[i64], asked: &str, p: &Progress, j: &mut Jso
         say.must(format!("Only files below {} were counted.", list(&a.only)));
     }
     if !a.not.is_empty() {
-        say.must(format!("Files below {} were left out.", list(&a.not)));
+        say.must(format!("Files below {} were left out on purpose.", list(&a.not)));
     }
     if l.repo.replaced > 0 || l.repo.grafts {
         say.may(3, "This project replaces parts of its history. The original history was counted.".into());

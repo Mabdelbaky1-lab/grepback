@@ -130,6 +130,10 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
         return forget(a, out);
     }
     let l = open(a, &p)?;
+    // "ok, 0 now" about a folder that never was would be a trap for a build.
+    if !l.only.is_empty() && l.left().is_empty() && l.pieces.iter().all(|p| p.0.blocks() == 0) {
+        return Err(Error::Question(format!("--only {}: no file of this history lies there", l.only.join(", "))));
+    }
     let dates = l.dates();
     let find = |w: &String| l.find(w, a.how, &p);
     match a.command {
@@ -210,6 +214,9 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
                         }
                     };
                 }
+            }
+            if !a.json {
+                *out += &asked_out(&l);
             }
             Ok(!all.iter().all(|c| c.ok()) as u8)
         }
@@ -479,6 +486,20 @@ fn still(l: &List, a: &Args, asked: &str) -> Result<String, Error> {
         ),
     })
 }
+/// What was left out with `--not`, and which of these paths no file ever had: probably a slip of the hand.
+fn asked_out(l: &List) -> String {
+    let nothing = l.named_nothing();
+    let list = |v: Vec<&str>| fit(&secret::plain(&v.join(", ")), 40);
+    let named: Vec<&str> = l.not.iter().map(|n| n.trim_end_matches('/')).filter(|n| !nothing.contains(n)).collect();
+    let mut out = String::new();
+    if !named.is_empty() {
+        out += &format!("  Left out on purpose: files below {}.\n", list(named));
+    }
+    if !nothing.is_empty() {
+        out += &format!("  --not {}: no file of this history has this path.\n", list(nothing));
+    }
+    out
+}
 /// Every picture ends with what is not in it.
 fn not_counted(l: &List, a: &Args, paint: &Paint, out: &mut String) {
     let n = l.left().iter().filter(|x| x.now() > 0).map(|x| x.now() as i64).sum::<i64>();
@@ -489,6 +510,7 @@ fn not_counted(l: &List, a: &Args, paint: &Paint, out: &mut String) {
     if !l.only.is_empty() {
         *out += &paint.quiet(&format!("  Only files below {} were counted.\n", secret::plain(&l.only.join(", "))));
     }
+    *out += &paint.quiet(&asked_out(l));
     if l.cut() {
         *out += &paint.quiet("  This copy does not hold the older history. Fetch it: ");
         let dir = a
@@ -796,7 +818,7 @@ fn news(l: &List, dates: &[i64], a: &Args, p: &Progress, paint: &Paint, out: &mu
     if (since as usize) < l.steps() {
         let last = l.steps() as u32 - 1;
         let old = since.saturating_sub(1);
-        match (story::files_of(l, &[last], &mut people)?, story::files_of(l, &[old], &mut people)?) {
+        match (story::files_at(l, &[last], &mut people, p)?, story::files_at(l, &[old], &mut people, p)?) {
             (Some(now), Some(before)) => {
                 new.iter_mut().for_each(|n| n.files = now.get(n.word.as_bytes()).copied().unwrap_or(0));
                 gone.iter_mut().for_each(|n| n.files = before.get(n.word.as_bytes()).copied().unwrap_or(0));
@@ -962,7 +984,8 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
         let _ = std::fs::remove_file(&half);
         return Err(io(e));
     }
-    *out += &format!("{shown} ({:.1} MB). Open it in any browser.\n", whole.len() as f64 / 1e6);
+    let use_it = if end == "page" { "Only the packed data, for another program" } else { "Open it in any browser" };
+    *out += &format!("{shown} ({:.1} MB). {use_it}.\n", whole.len() as f64 / 1e6);
     Ok(0)
 }
 /// The folder of a page in parts, without the sign at its end: with it a link would look like the folder it leads to.

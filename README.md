@@ -22,6 +22,8 @@ A Python library for ID numbers had a street in Boston in 524 of its 804 files: 
 | What came and what went since the last version? | `grepback --new v2.1` |
 | The whole history as one page, for any browser, also offline | `grepback --page history.html` |
 
+For a web server, `grepback --page site/` writes the page in parts, so that it loads quickly also for a large project. For a project of somebody else add `--public`: then it shows no messages and no lines of code.
+
 ## Keep the old name from growing again
 
 On GitHub these lines are enough. When somebody adds a ninth `getUser`, the build fails:

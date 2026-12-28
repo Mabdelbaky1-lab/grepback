@@ -520,7 +520,8 @@ fn a_short_answer_says_only_what_is_known() {
     save(&"wordy ".repeat(60));
     put("c", &format!("{}\n", format!("{} ", "y".repeat(99)).repeat(9)));
     save(&"title ".repeat(60));
-    has(&[&long, "--only", &"o".repeat(200)], 1, &[]);
+    has(&[&long, "--only", "vendor", "--only", &"o".repeat(200)], 0, &["only in files that are not counted"]);
+    has(&[&long, "--not", &"o".repeat(200)], 0, &["gone since", "left out on purpose"]);
     has(&[&long], 0, &["gone since", "still stands"]);
 
     // A copy that was cut off: nobody may say "never" or "since".
@@ -532,6 +533,78 @@ fn a_short_answer_says_only_what_is_known() {
     assert!(text.contains("zebra: not in this copy, which holds only the newest 2 changes"), "{text}");
     assert!(text.contains("stays: here now, 1 time, older than this copy.") && !text.contains("never"), "{text}");
     for d in [dir, cut] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+/// `--not`, `--only`: a name that names nothing must not look like a good answer.
+#[test]
+fn a_wrong_path_is_said() {
+    let dir = small("paths", "oldName\n");
+    for f in ["docs/a.md", "src/b.js"] {
+        std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(f), "oldName\n").unwrap();
+    }
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-qm", "two"]);
+    let (code, text) = grepback(&dir, &["oldName", "--at-most", "2", "--not", "docs/"]);
+    assert!(
+        code == Some(0) && text.contains("oldName: 2 now") && text.contains("on purpose: files below docs."),
+        "{text}"
+    );
+    let (code, text) = grepback(&dir, &["oldName", "--not", "doc"]);
+    assert!(code == Some(0) && text.contains("--not doc: no file of this history has this path"), "{text}");
+    assert!(text.contains("it is here 3 times"), "{text}");
+    let (code, text) = grepback(&dir, &["oldName", "--at-most", "0", "--only", "srcc"]);
+    assert!(code == Some(2) && text.contains("--only srcc: no file of this history lies there"), "{text}");
+    assert_eq!(grepback(&dir, &["oldName", "--at-most", "1", "--only", "src"]).0, Some(0));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A page for the web, for a project of somebody else: no message, no line, no name in any of its files.
+#[test]
+fn a_page_in_parts_goes_into_its_folder() {
+    let dir = repo("web");
+    let out = dir.with_extension("web");
+    let _ = std::fs::remove_dir_all(&out);
+    let to = format!("{}/", out.display());
+    let page =
+        |more: &[&str]| grepback(&dir, &[&["--page", to.as_str(), "old_name", "--title", "shown"], more].concat());
+    let (code, text) = page(&["--public", "--licence", "MIT"]);
+    assert!(code == Some(0) && text.contains("on a web server"), "{text}");
+    let mut all = BTreeMap::new();
+    files(&out, &mut all);
+    let names: Vec<String> = all.keys().map(|p| p.strip_prefix(&out).unwrap().display().to_string()).collect();
+    for n in ["head.json", "index.html", "ar/index.html"] {
+        assert!(names.iter().any(|x| x == n), "{n} is missing: {names:?}");
+    }
+    let head = std::fs::read_to_string(out.join("head.json")).unwrap();
+    assert!(head.contains("\"public\":true") && head.contains("\"licence\":\"MIT\""), "{head}");
+    let mut z = grepback_git::inflate::Inflater::default();
+    let mut opened = String::new();
+    for (path, (data, _)) in &all {
+        opened += &String::from_utf8_lossy(data);
+        if path.extension().is_some_and(|e| e == "bin") {
+            // The first block of each part. In a project this small there is no second one.
+            let mut text = vec![];
+            z.peek(&[&[0x78, 0x9C][..], data].concat(), &mut text, 1 << 20);
+            opened += &String::from_utf8_lossy(&text);
+        }
+    }
+    assert!(opened.contains("old_name"));
+    // A password of letters only is a word like any other, also here (docs: rules, not a guarantee). Its line is not shown.
+    for bad in ["Take one away", "Sara", "example.com", KEY, "password =", "old_name()"] {
+        assert!(!opened.contains(bad), "{bad} stands in a public page");
+    }
+    // Again: a page of its own. Then with something of the owner in it, that stays.
+    std::fs::write(out.join("CNAME"), "example.org").unwrap();
+    let (code, text) = page(&[]);
+    assert!(code == Some(0) && text.contains("of an older page"), "{text}");
+    assert_eq!(std::fs::read_to_string(out.join("CNAME")).unwrap(), "example.org");
+    std::fs::write(out.join("head.json"), "mine").unwrap();
+    assert_eq!(page(&[]).0, Some(2));
+    assert_eq!(std::fs::read_to_string(out.join("head.json")).unwrap(), "mine");
+    for d in [dir, out] {
         let _ = std::fs::remove_dir_all(d);
     }
 }
