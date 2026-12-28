@@ -68,7 +68,9 @@ run "words that look like commands" 0 "$P" GREPBACK_AT_MOST=0 GREPBACK_WORDS='$(
 --forget
 %0A::error::x'; is "nothing was run" [ ! -e "$w/trap" ]
 
-# The program from a release: a folder in place of GitHub.
+# The program from a release: a folder in place of GitHub. The action is a copy without the checksums of the true release (action/sums.txt):
+# with them it would refuse these invented programs, and rightly so.
+real="$root"; bare="$w/bare"; mkdir -p "$bare/action"; cp "$root/Cargo.toml" "$bare/"; cp "$root/action/run.sh" "$root/action/unpack.sh" "$bare/action/"; root="$bare"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)"; rel="$w/release"; mkdir -p "$rel/grepback-$version"; cp "$gb" "$rel/grepback-$version/grepback"
 file=grepback-$version-aarch64-apple-darwin.tar.gz; tar -czf "$rel/$file" -C "$rel" "grepback-$version"; (cd "$rel" && zip -qr "grepback-$version-x86_64-pc-windows-msvc.zip" "grepback-$version" && shasum -a 256 *.tar.gz *.zip > SHA256SUMS)
 ready="GREPBACK_PROGRAM= GREPBACK_AT_MOST=2 GREPBACK_FROM=file://$rel GREPBACK_WAIT=0 RUNNER_OS=macOS RUNNER_ARCH=ARM64"
@@ -78,12 +80,13 @@ run "no program for this system" 2 "$P" $ready RUNNER_OS=Plan9; log "no ready pr
 run "no release" 2 "$P" $ready GREPBACK_FROM=file://$rel/none; log "could not be fetched"
 echo x >> "$rel/$file"; run "another file than the one of the list" 2 "$P" $ready; log "The checksum of $file is wrong, so it is not run"
 sed -i.old "/$file/d" "$rel/SHA256SUMS"; run "a file that the list does not name" 2 "$P" $ready; log "does not name $file"
+root="$real"
 # After a release its checksums are laid into the action itself. Then the list beside the programs is not asked any more.
 again="$w/own"; mkdir -p "$again/tools" "$again/action"; cp "$root/Cargo.toml" "$again/"; cp "$root/tools/take-sums.sh" "$again/tools/"; cp "$root/action/run.sh" "$root/action/unpack.sh" "$again/action/"
 name="the sums of a release"; GREPBACK_FROM=file://$rel bash "$again/tools/take-sums.sh" > "$w/log" 2>&1; is "a list without all five programs is refused" [ $? = 1 -a ! -e "$again/action/sums.txt" ]
 for t in x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do cp "$gb" "$rel/grepback-$version-$t.tar.gz"; done; tar -czf "$rel/$file" -C "$rel" "grepback-$version"; (cd "$rel" && shasum -a 256 *.tar.gz *.zip > SHA256SUMS)
 GREPBACK_FROM=file://$rel bash "$again/tools/take-sums.sh" > "$w/log" 2>&1; is "the list of five is taken" [ $? = 0 -a -s "$again/action/sums.txt" ]
-rm "$rel/SHA256SUMS"; real="$root"; root="$again"; run "the sums that lie in the action" 0 "$P" $ready; log "2 now, 2 allowed"
+rm "$rel/SHA256SUMS"; root="$again"; run "the sums that lie in the action" 0 "$P" $ready; log "2 now, 2 allowed"
 echo x >> "$rel/$file"; run "a program that was changed after the release" 2 "$P" $ready; log "is wrong, so it is not run"; root="$real"
 is "nothing is left in the folder for the time between" [ -z "$(ls "$w/temp")" ]
 rm -rf "$w"; echo "$looks looks, $([ $bad = 0 ] && echo all right || echo "$bad wrong")"; exit $((bad > 0))
