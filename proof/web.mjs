@@ -58,7 +58,7 @@ how = n => n[0] === 'w' ? { wait: 1500 } : {}; await go('', { w: 390, h: 844 });
 await go('ar/', { w: 390, h: 844 }); ok('phone', /بقيت Boston هنا/.test(await story()) && await js('document.documentElement.scrollWidth') <= 391, await story()); await shot('w9-phone-ar');
 
 /* a page about a project of somebody else */
-if (open_ && fs.existsSync(path.join(open_, 'index.html'))) for (const [q, lang, notice, no] of [['', 'en', /Independent page.*LGPL-2.1/, /no lines of code/], ['ar/', 'ar', /صفحة مستقلة.*LGPL-2.1/, /أسطر الكود/]]) {
+if (open_ && fs.existsSync(path.join(open_, 'index.html'))) for (const [q, lang, notice, no] of [['', 'en', /Independent page.*LGPL-2.1/, /no lines of code/], ['ar/', 'ar', /صفحة مستقلة.*LGPL-2.1/, /أسطر الشيفرة/]]) {
   await go(q, {}, 'open'); const t = await js("document.body.innerText"), top = await js("document.querySelector('.public').getBoundingClientRect().bottom<document.querySelector('.ground').getBoundingClientRect().top");
   ok(lang + ': notice and licence above the picture', notice.test(t) && top, t.slice(0, 200)); ok(lang + ': the change instead of the lines', no.test(t) && await js("!document.querySelector('#last pre')&&document.querySelectorAll('#last a').length===1"), 0);
   ok(lang + ': no message, but its change', !/Update LGPL/.test(t) && await js("document.querySelectorAll('.note .msg a').length") >= 2, 0); await shot('x-public-' + lang); await click("document.querySelector('summary')"); ok(lang + ': the list says why there are no messages', await js("document.querySelectorAll('#table .dim').length>0&&document.querySelectorAll('#table td:last-child a').length>200"), 0); await js("document.getElementById('table').scrollIntoView()"); await shot('x-public-list-' + lang);
