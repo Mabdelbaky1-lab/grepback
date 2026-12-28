@@ -1,0 +1,41 @@
+/* The first page. The same letters, colors and layers as the page of one word (web/style.css): each project is a layer of the ground. */
+@font-face{font-family:Alyamama;src:url(letters/alyamama-latin.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:Alyamama;src:url(letters/alyamama-arabic.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+:root{color-scheme:light dark;--surface:#fff;--ink:#231a33;--soft:#5d536e;--top:#f7e9b9;--deep:#dca64e;--on:#33244c;--b:#a51b35;--button:#2b1c47;--button-ink:#fff;--edge:clamp(16px,4vw,56px)}
+@media (prefers-color-scheme:dark){:root{--surface:#120d18;--ink:#f4eee2;--soft:#b9aec6;--top:#54406a;--deep:#1f1529;--on:#f3e9d2;--b:#ff8b86;--button:#f7e3a6;--button-ink:#1d1628}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--surface);color:var(--ink);font:400 18px/1.5 Alyamama,Georgia,"Geeza Pro",serif}
+a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--b);outline-offset:3px;border-radius:3px}
+header{display:flex;align-items:center;gap:24px;padding:16px var(--edge);font-size:16px}
+.home{display:flex;gap:10px;align-items:center;font-weight:700;text-decoration:none}
+.home img{display:block}
+.lang{margin-inline-start:auto;padding:8px 0}
+.top{padding:clamp(28px,6vw,80px) var(--edge) clamp(28px,4vw,56px)}
+h1{margin:0 0 16px;font-size:clamp(44px,8.4vw,116px);line-height:1.08;font-weight:800;letter-spacing:-.015em;text-wrap:balance}
+[lang=ar] h1,h1:lang(ar){font-size:clamp(38px,6.8vw,92px);line-height:1.3;letter-spacing:0}
+.top p{margin:0 0 12px;max-width:36em;font-size:clamp(18px,1.6vw,21px);color:var(--soft);text-wrap:pretty}
+.projects{list-style:none;margin:0;padding:0;background:var(--deep);color:var(--on)}
+.projects li{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;padding:clamp(28px,4vw,56px) var(--edge);background:var(--deep);border-top:1px solid color-mix(in srgb,var(--on) 13%,transparent)}
+.projects li:first-child{background:var(--top)}
+.projects li:nth-child(2){background:color-mix(in srgb,var(--top) 66%,var(--deep))}
+.projects li:nth-child(3){background:color-mix(in srgb,var(--top) 33%,var(--deep))}
+.picture{display:block}
+.picture img{display:block;width:100%;height:auto}
+h2{margin:0 0 4px;font-size:clamp(30px,3.4vw,46px);line-height:1.2;font-weight:800}
+.projects h2 a{text-decoration:none}.projects h2 a:hover{text-decoration:underline}
+.projects p{margin:0 0 14px;max-width:34em}
+.open a{font-weight:700}
+.words{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 18px}
+.words a{padding:4px 0;font-variant-ligatures:none;overflow-wrap:anywhere}
+.words span,.projects .dim{font-size:16px}
+section{padding:clamp(40px,6vw,80px) var(--edge) 0}
+section p{max-width:42em;margin:0 0 20px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;margin:0 0 28px;width:fit-content;max-width:100%}
+dt,.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;font-variant-ligatures:none}
+dt{direction:ltr;text-align:left}[dir=rtl] dt{text-align:right}dd{margin:0}
+.button{display:inline-block;background:var(--button);color:var(--button-ink);text-decoration:none;border-radius:4px;padding:10px 20px;min-height:44px}
+footer{padding:64px var(--edge) 40px;color:var(--soft);font-size:16px}footer p{margin:0 0 6px;max-width:48em}
+@media (max-width:760px){.projects li{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:minmax(0,1fr);gap:2px}dd{margin-bottom:12px}}

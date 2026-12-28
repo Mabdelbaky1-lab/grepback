@@ -3,10 +3,14 @@ members = ["crates/git", "crates/core", "crates/cli"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 publish = false
+
+# Read by the action (action/run.sh): there it finds the ready programs of its own version.
+[workspace.metadata]
+repository = "https://github.com/Mabdelbaky1-lab/grepback"
 
 [workspace.lints.clippy]
 # `as_chunks` is young. Older Rust shall build this, too.
@@ -18,6 +22,7 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+strip = "symbols"
 
 [profile.test]
 opt-level = 2
