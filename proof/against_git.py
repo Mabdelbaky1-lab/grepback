@@ -73,7 +73,7 @@ ap.add_argument("program"); ap.add_argument("repository")
 ap.add_argument("--steps", type=int, default=200); ap.add_argument("--words", type=int, default=200)
 ap.add_argument("--regex", type=int, default=10); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--tip", default="HEAD"); ap.add_argument("--list-dir", dest="list")
 ap.add_argument("--not", dest="leave", action="append", default=[], help="a path that is left out; can be given again")
-ap.add_argument("--grep", nargs="*", help="only these words, with git grep"); ap.add_argument("--seconds", type=int, default=600)
+ap.add_argument("--grep", nargs="*", help="only these words, with git grep: at their height, at their end, at the newest change and at --steps others"); ap.add_argument("--seconds", type=int, default=600)
 a = ap.parse_args()
 chance = random.Random(a.seed)
 extra = ["--tip", a.tip] + (["--list-dir", a.list] if a.list else []) + sum((["--not", n] for n in a.leave), [])
@@ -148,11 +148,21 @@ def hits_of(word):
 if a.grep:
     left = json.loads(engine("--left-out", "--json"))["files"]
     without = [":(exclude,top,literal)" + f["path"].rstrip("/") for f in left]
-    picked, wrong, start = chance.sample(range(len(line)), min(a.steps, len(line))), 0, time.time()
-    done = 0
+    # The steps that a page names: the newest one, and for each word its height, its end and the change before that.
+    named = {len(line) - 1}
+    for w in a.grep:
+        sums, at = [], 0
+        for step, n in hits_of(w): at += n; sums.append((step, at))
+        if not sums: sys.exit("%s is not in the list" % w)
+        named.add(max(sums, key=lambda x: (x[1], -x[0]))[0])
+        if not at: named.update((sums[-1][0], sums[-1][0] - 1))
+    picked = sorted(named) + [s for s in chance.sample(range(len(line)), min(a.steps, len(line))) if s not in named]
+    wrong, done, start = 0, 0, time.time()
+    # -w -F goes through every file once for each word. One pattern for all of them finds the same in a tenth of the time.
+    how = ["-w", "-F", "-e", a.grep[0]] if len(a.grep) == 1 else ["-P", "-e", "(?<![A-Za-z0-9_])(?:%s)(?![A-Za-z0-9_])" % "|".join(map(re.escape, a.grep))]
     for step in picked:
         if time.time() - start > a.seconds: break
-        text = subprocess.run(["git", "-C", a.repository, "grep", "-I", "-o", "-h", "-w", "-F", *sum((["-e", w] for w in a.grep), []),
+        text = subprocess.run(["git", "-C", a.repository, "grep", "-I", "-o", "-h", *how,
                                line[step], "--", ":/", *without], stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL="C"))
         # A git that failed must never look like the number 0.
         if text.returncode > 1: sys.exit("git grep ended with %d: nothing was compared" % text.returncode)
@@ -163,7 +173,8 @@ if a.grep:
                 wrong += 1; print("WRONG", w, "at step", step, line[step], "grepback", mine, "git grep", theirs[w.encode()])
         done += 1
     print("%d steps, %d words each, against git grep: %d wrong" % (done, len(a.grep), wrong))
-    sys.exit(1 if wrong or not done else 0)
+    if done < len(named): print("no time was left for the %d steps that the page names" % len(named))
+    sys.exit(1 if wrong or done < len(named) else 0)
 
 # ---- 1. every word at steps chosen by chance ----------------------------------------------------------------------
 # Only the files of two neighbouring steps are kept in memory: large projects have hundreds of thousands of versions.

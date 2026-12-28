@@ -331,7 +331,7 @@ pub fn tales(l: &List, s: &Segment, files: &Files, people: &People, lines: bool,
     // The start: one word that one change cut off. Many files and a long life are better than many places in one file.
     let old = (last_step / 10).max(1);
     let worth = |f: &Fall| (f.lost.min(4 * f.files as i64) * (f.lived.min(10 * old) as i64 + 1), f.word.clone());
-    falls.sort_by_key(|f| std::cmp::Reverse(worth(f)));
+    falls.sort_by_cached_key(|f| std::cmp::Reverse(worth(f)));
     let mut out = Tales::default();
     let mut used: HashSet<u32> = HashSet::new();
     let mut cuts = falls.iter().filter(|f| f.gone && f.cut && f.lost >= 4 && f.files > 1);

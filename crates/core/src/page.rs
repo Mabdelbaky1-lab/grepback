@@ -133,12 +133,14 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
         }
     }
     people.hidden.retain(|w| s.find(w.as_bytes()).is_ok_and(|x| x.is_some_and(|x| Life::of(&x.1).peak.1 <= RARE)));
-    let t = match &files {
-        Some(f) => story::tales(l, s, f, &people, !o.public, p)?,
-        None => Tales::default(),
-    };
     // What looks like a password starts no page, whoever asked for it.
     let fine = |w: &String| !secret::is_secret(w) && !people.hidden.contains(w);
+    // Whoever brings the first words and the stories along needs no search for them. It takes long in a large history.
+    let search = !o.public || o.tales.is_empty() || !o.start.iter().any(fine);
+    let t = match &files {
+        Some(f) if search => story::tales(l, s, f, &people, !o.public, p)?,
+        _ => Tales::default(),
+    };
     let start: Vec<String> = if o.start.iter().any(fine) {
         o.start.iter().filter(|w| fine(w)).cloned().collect()
     } else {

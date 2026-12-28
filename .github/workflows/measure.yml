@@ -13,6 +13,9 @@ on:
       words:
         description: "page-NAME: what the page knows about these words"
         default: ""
+      where:
+        description: "page-NAME: which folders and changes lie behind these words"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -32,6 +35,7 @@ jobs:
           PROJECTS: ${{ inputs.projects }}
           LEAST: ${{ inputs.least }}
           WORDS: ${{ inputs.words }}
+          WHERE: ${{ inputs.where }}
         run: |
           set +e
           {

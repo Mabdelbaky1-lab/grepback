@@ -19,6 +19,7 @@ const stop = why => { throw Error(why) };
 for (const p of projects) if (!/^[a-z0-9][a-z0-9-]*$/.test(p.name) || ['ar', 'w', 'look'].includes(p.name) || !p.url.startsWith('https://github.com/')) stop('a name or an address in the list of projects is not allowed: ' + p.name);
 const run = (what, args, more = {}) => execFileSync(what, args, { stdio: ['ignore', 'inherit', 'inherit'], ...more });
 const say = (...l) => { console.log(...l); if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, l.join(' ') + '\n\n') };
+const step = (what, work) => { const t = Date.now(); console.log('--- ' + what); work(); console.log(`    ${((Date.now() - t) / 1000).toFixed(1)} s`) };
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text) };
 const sum = b => crypto.createHash('sha256').update(b).digest('hex');
 const all = (dir, from = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(path.join(dir, e.name), from) : [path.relative(from, path.join(dir, e.name)).split(path.sep).join('/')]).sort();
@@ -44,25 +45,36 @@ const query = ws => '#' + ws.map(w => 'w=' + encodeURIComponent(w)).join('&') + 
 const split = l => l.split(' ').filter(Boolean);
 function lines(p) { const f = at('samples', p.name + '.tsv'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(l => l.trim()).map(l => l.split('\t')) : [] }
 async function page(p, pages) {
-  const git = path.join(sources, p.name + '.git'), done = path.resolve(pages, p.name), made = path.join(work, p.name), one = path.join(work, p.name + '.html');
+  const git = path.join(sources, p.name + '.git'), done = path.resolve(pages, p.name), made = path.join(work, p.name);
   if (fs.existsSync(done)) stop(done + ' is there already');
   fs.rmSync(made, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true }); fs.mkdirSync(sources, { recursive: true });
   // The main line, and all versions: many projects make theirs on a branch beside it, and those tags do not come by themselves.
-  if (!fs.existsSync(git)) { run('git', ['clone', '-q', '--bare', '--single-branch', p.url, git]); run('git', ['-C', git, 'fetch', '-q', '--tags', p.url]) }
+  if (!fs.existsSync(git)) step('the history', () => { run('git', ['clone', '-q', '--bare', '--single-branch', p.url, git]); run('git', ['-C', git, 'fetch', '-q', '--tags', p.url]) });
   const not = p.not.flatMap(x => ['--not', x]), tales = lines(p), tsv = at('samples', p.name + '.tsv');
   const options = [...not, '--public', '--licence', p.licence, '--title', p.title, '--url', p.url, ...(tales.length ? ['--tales', tsv] : []), ...p.start.flatMap(w => [w])];
-  // The same page twice: in parts for the web, and as one file, whose numbers are compared with the list and with git.
-  run(program, ['-C', git, '--page', made + '/', ...options]); run(program, ['-C', git, '--page', one, ...options]);
+  // The same page twice: in parts for the web, and as one file, whose numbers are compared with the list and with git. The one file is
+  // made only for that. It gets every word that the parts have, however large it becomes: a very large one is no page for a browser any more,
+  // only the packed words.
+  step('the page in parts', () => run(program, ['-C', git, '--page', made + '/', ...options, ...(p.least ? ['--least', String(p.least)] : [])]));
+  const head = JSON.parse(fs.readFileSync(path.join(made, 'head.json'), 'utf8')), size = all(made).reduce((n, f) => n + fs.statSync(path.join(made, f)).size, 0), large = size > 60e6;
+  if (size > 300e6) stop(`the page has ${Math.round(size / 1e6)} MB, and 300 are allowed. Raise "least" in the list of projects`);
+  const one = path.join(work, p.name + (large ? '.page' : '.html')); step('the page as one file', () => run(program, ['-C', git, '--page', one, ...options, '--least', String(head.min_peak), '--most', '2000000000']));
   const same = path.join(work, p.name + (process.platform === 'win32' ? '.cmd' : '.sh')); fs.writeFileSync(same, `#!/bin/sh\nexec '${program.replace(/'/g, "'\\''")}' "$@" ${not.map(x => `'${x.replace(/'/g, "'\\''")}'`).join(' ')}\n`, { mode: 0o755 });
-  run(process.execPath, [at('proof/page.js'), same, git, one]); run('python3', ['-I', at('tools/parts.py'), 'compare', one, made]);
-  const head = JSON.parse(fs.readFileSync(path.join(made, 'head.json'), 'utf8'));
+  step('every word against the list', () => run(process.execPath, [...(large ? ['--max-old-space-size=12000'] : []), at('proof/page.js'), same, git, one]));
+  step('the parts against the one file', () => run('python3', ['-I', at('tools/parts.py'), 'compare', one, made]));
   // A page about somebody else's project: no message, no line, and it says whose project it is not.
-  const open = new Function(fs.readFileSync(at('web/reader.js'), 'utf8') + ';return openPage')(), whole = await open(new Uint8Array(Buffer.from(/id="data">([^<]*)</.exec(fs.readFileSync(one, 'utf8'))[1], 'base64')));
+  const { openParts, unpack } = new Function(['reader.js', 'parts.js'].map(f => fs.readFileSync(at('web', f), 'utf8')).join('') + ';return{openParts,unpack}')();
+  const part = n => fs.readFileSync(path.join(made, n)), book = await openParts(async n => fs.existsSync(path.join(made, n)) ? { status: 200, bytes: new Uint8Array(part(n)) } : { status: 404 });
   if (!head.public || head.licence !== p.licence) stop('the page does not say that it is public');
-  if (whole.changes.some(c => c[2]) || Object.keys(whole.last).length) stop('a public page holds messages or lines of code');
+  if (book.changes.some(c => c[2])) stop('a public page holds messages');
+  for (const [, f, from, n] of head.last_blocks) if (Object.keys(JSON.parse(Buffer.from(await unpack(part(head.files[f] + '.bin').subarray(from, from + n))).toString()).last).length) stop('a public page holds lines of code');
   if (p.start.some(w => !head.start.includes(w))) stop('a word of the start is not in the page: ' + p.start.join(' '));
-  const there = new Set(whole.names), known = ws => ws.length && ws.every(w => there.has(w));
+  const there = new Set(); for (const w of new Set([...head.start, ...tales.map(l => l[0]), ...p.words].flatMap(split))) { await book.need(w); if (book.word(w)) there.add(w) }
+  const known = ws => ws.length && ws.every(w => there.has(w));
   const lost = [...tales.map(l => l[0]), ...p.words].filter(l => !known(split(l))); if (lost.length) say(`${p.title}: not in the history, so left out: ${lost.join(', ')}`);
+  // The words that the page itself brings up, once more against git alone (git grep): at their height, at their end, today, and at some other changes.
+  step('the words with a story against git', () => run('python3', ['-I', at('proof/against_git.py'), program, git, '--steps', '8', '--tip', head.tip, ...not, '--grep', ...there]));
+  fs.rmSync(one);
   const nothing = p.not.filter(x => !head.left.some(l => l[1] === 'asked' && l[0].replace(/\/$/, '') === x)); if (nothing.length) say(`${p.title}: these paths of "not" name nothing: ${nothing.join(', ')}`);
   // Small pages: the words of the start, of the sentences, and more.
   const small = new Map(); for (const l of [head.start.join(' '), ...head.tales.map(x => x.w.join(' ')), ...p.words]) { const ws = split(l); if (!known(ws)) continue; let s = ws.join('-'); while ([...small.keys()].some(k => k.toLowerCase() === s.toLowerCase() && small.get(k).join() !== ws.join())) s += '-2'; small.set(s, ws) }

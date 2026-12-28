@@ -344,7 +344,7 @@ const letters=x=>D.fonts?Promise.all(['800 40px','400 18px','700 18px'].map(f=>D
 /* ---- start ---- */
 {const f=s=>(SPAN<90*86400?df:mf).format(new Date(s*1000)),a=f(T0),b=f(TL);box('facts').append(...t(a===b?'facts1':'facts',{n:n_('ch',N),a,b}))}
 if(P.url)box('pname').href=P.url;D.title=P.name+' - '+T.name;
-{const u=box('left'),by={};P.left.forEach(([f,r])=>(by[r]=by[r]||[]).push(f));for(const r in by)u.append(el('li',{},T['out.'+r],': ',...by[r].slice(0,6).flatMap((f,i)=>[i?(rtl?'، ':', '):'',el('bdi',{cls:'code',style:'font-size:.88em'},f)]),by[r].length>6?[' ',...t('since.rest',{n:nf.format(by[r].length-6)})]:null));if(!P.left.length)u.append(el('li',{},T['out.none']))}
+{const u=box('left'),by={};P.left.forEach(([f,r])=>(by[r]=by[r]||[]).push(f));for(const r in by){const all=by[r],n=r==='asked'?all.length:6;/* what somebody chose to leave out is named whole */u.append(el('li',{},T['out.'+r],': ',...all.slice(0,n).flatMap((f,i)=>[i?(rtl?'، ':', '):'',el('bdi',{cls:'code',style:'font-size:.88em'},f)]),all.length>n?[' ',...t('since.rest',{n:nf.format(all.length-n)})]:null))}if(!P.left.length)u.append(el('li',{},T['out.none']))}
 if(P.only.length)box('notice').append(el('p',{cls:'notice'},T.only,' ',...P.only.flatMap((f,i)=>[i?(rtl?'، ':', '):'',el('bdi',{cls:'code',style:'font-size:.88em'},f)])));
 if(P.public&&!WEB)box('notice').append(el('p',{cls:'dim public'},T['p.notice'],P.licence?' '+ts('p.licence',{l:P.licence}):null));
 if(P.replaced)box('notice').append(el('p',{cls:'notice'},T['e.replaced']));
