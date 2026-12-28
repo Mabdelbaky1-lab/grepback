@@ -1,12 +1,12 @@
 //! What the page tells beside the numbers: which words are worth a look, the last lines of a word, and what came in the
 //! same change in which it went.
 
-use crate::ask::{parts, Hits, Life};
-use crate::count::{count, Task};
+use crate::ask::{of_steps, parts, Hits, Life};
+use crate::count::{count, Task, Words};
 use crate::index::{Entry, Segment};
 use crate::list::List;
 use crate::people::People;
-use crate::skip::{Reason, Skip, HEAD};
+use crate::skip::{Left, Reason, Skip, HEAD};
 use crate::walk::{all_commits, walk, Area, Line, Step};
 use crate::words::{self, Needle};
 use crate::{each, secret, Error, Progress};
@@ -62,72 +62,104 @@ pub fn is_name(w: &str) -> bool {
 /// In how many files written by hand each word stands, the highest number of all states that were looked at.
 /// `None`: the project is too large for this question. `people`: gets the names that stand behind "Copyright" there, and
 /// the words that stand there as a password.
-pub fn files_of(l: &List, steps: &[u32], people: &mut People) -> Result<Option<HashMap<Vec<u8>, u32>>, Error> {
-    const MOST: usize = 400 << 20;
-    let mut r = l.repo.reader(1 << 24)?;
-    let mut numbers: HashMap<Vec<u8>, u32> = HashMap::new();
+pub fn files_of(l: &List, steps: &[u32], people: &mut People) -> Result<Option<Files>, Error> {
+    files_at(l, steps, people, &Progress::new(1))
+}
+pub type Files = HashMap<Vec<u8>, u32>;
+/// What one thread read.
+#[derive(Default)]
+struct Read {
+    words: Words,
+    /// The different words of each text.
+    texts: Vec<(Place, Vec<u32>)>,
+    names: Vec<String>,
+    hidden: HashSet<Vec<u8>>,
+    size: usize,
+}
+/// The same with all threads. Of a large project it reads the last of these states first, then others spread over the time,
+/// until it has read a gigabyte.
+pub fn files_at(l: &List, steps: &[u32], people: &mut People, p: &Progress) -> Result<Option<Files>, Error> {
+    const ENOUGH: usize = 1 << 30;
+    const TOGETHER: usize = 32;
+    let mut order: Vec<u32> = steps.iter().rev().take(1).copied().collect();
+    for gap in [8, 4, 2, 1] {
+        let more: Vec<u32> = steps.iter().step_by(gap).filter(|s| !order.contains(s)).copied().collect();
+        order.extend(more);
+    }
+    let mut numbers = Words::default();
     let mut texts: HashMap<Place, Vec<u32>> = HashMap::new();
     let mut best: Vec<u32> = vec![];
     let mut size = 0;
-    for &step in steps {
-        let tree = l.repo.commit(&mut r, &l.id(step as usize))?.tree;
-        let line = Line { steps: vec![], trees: vec![(None, tree)], cut: false };
-        let mut w = walk(&l.repo, &line, l.skip, l.area(), &Progress::new(1))?;
+    for (n, step) in order.into_iter().enumerate() {
+        let mut w = walk(&l.repo, &l.state(step)?, l.skip, l.area(), &Progress::new(1))?;
         w.without(&l.out_at(step));
-        let mut now = vec![0u32; best.len()];
-        for e in w.events.iter().filter(|e| by_hand(&w.paths[e.path as usize])) {
-            if let std::collections::hash_map::Entry::Vacant(v) = texts.entry(e.blob) {
-                let (_, text) = r.object(e.blob)?;
-                size += text.len();
-                if size > MOST {
-                    return Ok(None);
+        let here: Vec<Place> = w.events.iter().filter(|e| by_hand(&w.paths[e.path as usize])).map(|e| e.blob).collect();
+        let mut fresh: Vec<Place> = here.iter().filter(|b| !texts.contains_key(b)).copied().collect();
+        fresh.sort_unstable();
+        fresh.dedup();
+        // In the order of the pack, where versions that need each other lie side by side.
+        let store = l.repo.store()?;
+        fresh.sort_by_cached_key(|b| store.order(*b));
+        p.start("reading the files", fresh.len().div_ceil(TOGETHER));
+        let found = each(p, fresh.len().div_ceil(TOGETHER), |todo| {
+            let mut r = l.repo.reader(1 << 24)?;
+            let mut mine = Read::default();
+            while let Some(k) = todo.next() {
+                for &blob in fresh.iter().skip(k * TOGETHER).take(TOGETHER) {
+                    let (_, text) = r.object(blob)?;
+                    mine.size += text.len();
+                    let words = mine.read(l, &text);
+                    mine.texts.push((blob, words));
                 }
-                let mut mine = vec![];
-                let mut names = vec![];
-                if l.skip.content(&text[..text.len().min(HEAD)], text.len()).is_none() {
-                    // Such a line stands at the top.
-                    for line in text[..text.len().min(4000)].split(|b| *b == b'\n') {
-                        if line.len() < 200 && line.windows(8).any(|w| w == b"opyright") {
-                            names.extend(crate::people::in_copyright(&String::from_utf8_lossy(line)));
-                        }
-                    }
-                    for line in text.split(|b| *b == b'\n') {
-                        secret::words_of(line, &mut |w| {
-                            people.hidden.insert(String::from_utf8_lossy(w).into_owned());
-                        });
-                    }
-                    words::all(&text, &mut |w| {
-                        let next = numbers.len() as u32;
-                        let id = match numbers.get(w) {
-                            Some(n) => *n,
-                            None => {
-                                numbers.insert(w.to_vec(), next);
-                                next
-                            }
-                        };
-                        mine.push(id);
-                    });
-                }
-                people.add(names);
-                mine.sort_unstable();
-                mine.dedup();
-                v.insert(mine);
             }
-            for &id in &texts[&e.blob] {
-                if now.len() <= id as usize {
-                    now.resize(id as usize + 1, 0);
-                }
-                now[id as usize] += 1;
+            Ok(mine)
+        })?;
+        for mine in found {
+            let ours: Vec<u32> = (0..mine.words.len() as u32).map(|k| numbers.number(mine.words.get(k))).collect();
+            texts.extend(
+                mine.texts.into_iter().map(|(b, list)| (b, list.into_iter().map(|k| ours[k as usize]).collect())),
+            );
+            people.add(mine.names);
+            people.hidden.extend(mine.hidden.iter().map(|w| String::from_utf8_lossy(w).into_owned()));
+            size += mine.size;
+        }
+        if n == 0 && size > 2 * ENOUGH {
+            return Ok(None);
+        }
+        let mut now = vec![0u32; numbers.len()];
+        here.iter().flat_map(|b| &texts[b]).for_each(|&id| now[id as usize] += 1);
+        best.resize(now.len(), 0);
+        best.iter_mut().zip(now).for_each(|(a, b)| *a = b.max(*a));
+        if size > ENOUGH {
+            break;
+        }
+    }
+    let there = best.iter().enumerate().filter(|x| *x.1 > 0);
+    Ok(Some(there.map(|(k, n)| (numbers.get(k as u32).to_vec(), *n)).collect()))
+}
+impl Read {
+    /// The different words of a text.
+    fn read(&mut self, l: &List, text: &[u8]) -> Vec<u32> {
+        let mut mine = vec![];
+        if l.skip.content(&text[..text.len().min(HEAD)], text.len()).is_some() {
+            return mine;
+        }
+        // Such a line stands at the top.
+        for line in text[..text.len().min(4000)].split(|b| *b == b'\n') {
+            if line.len() < 200 && line.windows(8).any(|w| w == b"opyright") {
+                self.names.extend(crate::people::in_copyright(&String::from_utf8_lossy(line)));
             }
         }
-        best.resize(now.len().max(best.len()), 0);
-        now.iter().enumerate().for_each(|(k, n)| best[k] = best[k].max(*n));
+        for line in text.split(|b| *b == b'\n') {
+            secret::words_of(line, &mut |w| {
+                self.hidden.insert(w.to_vec());
+            });
+        }
+        words::all(text, &mut |w| mine.push(self.words.number(w)));
+        mine.sort_unstable();
+        mine.dedup();
+        mine
     }
-    numbers.retain(|_, n| {
-        *n = best.get(*n as usize).copied().unwrap_or(0);
-        *n > 0
-    });
-    Ok(Some(numbers))
 }
 
 /// Goes through all words of a list that is one piece.
@@ -229,14 +261,8 @@ fn successors<'a>(word: &str, lost: i64, births: &'a [Birth]) -> Vec<&'a Birth> 
     list.into_iter().take(3).map(|x| x.1).collect()
 }
 
-/// Everything about the words that are gone, and the words that make a good first picture.
-pub fn tales(
-    l: &List,
-    s: &Segment,
-    files: &HashMap<Vec<u8>, u32>,
-    people: &People,
-    p: &Progress,
-) -> Result<Tales, Error> {
+/// Everything about the words that are gone, and the words that make a good first picture. `lines`: also the last lines.
+pub fn tales(l: &List, s: &Segment, files: &Files, people: &People, lines: bool, p: &Progress) -> Result<Tales, Error> {
     let last_step = l.steps() as u32 - 1;
     let files_in = |w: &[u8]| files.get(w).copied().unwrap_or(0);
     enum Look {
@@ -342,6 +368,9 @@ pub fn tales(
         }
     }
 
+    if !lines {
+        return Ok(out);
+    }
     // The last lines. All words that went with the same change are looked up together.
     const LAST: usize = 4000;
     let mut gone: Vec<&Fall> = falls.iter().filter(|f| f.gone).collect();
@@ -489,6 +518,15 @@ impl Elsewhere {
     }
 }
 
+/// The change that brought a word to a branch and the one that took it away. A merge is only named when no other change
+/// did it: then somebody wrote into the merge itself.
+fn on_branch(hits: &[(Step, i64)]) -> Option<OnBranch> {
+    let first = |merge: bool| hits.iter().find(|h| h.1 > 0 && h.0.merge == merge);
+    let last = |merge: bool| hits.iter().rev().find(|h| h.1 < 0 && h.0.merge == merge);
+    let came = first(false).or_else(|| first(true))?.0.clone();
+    Some(OnBranch { came, left: last(false).or_else(|| last(true)).map(|h| h.0.clone()) })
+}
+
 /// More commits than that are only searched when somebody asks for it (`--commits`).
 const MOST_COMMITS: usize = 100_000;
 /// More versions of files that are not counted than that are not searched.
@@ -581,31 +619,30 @@ impl List {
     /// are not counted, in all their versions. "It was tried once and thrown away" is worth more than "never".
     pub fn elsewhere(&self, needle: &Needle, p: &Progress) -> Result<Elsewhere, Error> {
         let mut e = Elsewhere { branches_searched: true, outside_searched: true, ..Default::default() };
+        let mut side = None;
         if (0..self.steps()).any(|k| self.step(k).merge) {
-            match all_commits(&self.repo, self.tip, MOST_COMMITS)? {
+            match all_commits(&self.repo, self.tip, true, MOST_COMMITS)? {
                 None => e.branches_searched = false,
                 Some(line) => {
                     let main: HashSet<Oid> = (0..self.steps()).map(|k| self.id(k)).collect();
                     let (steps, trees) =
                         line.steps.into_iter().zip(line.trees).filter(|x| !main.contains(&x.0.id)).unzip();
-                    let hits = self.commits_of(&Line { steps, trees, cut: line.cut }, needle, p)?;
-                    let came = hits.iter().find(|h| h.1 > 0).map(|h| h.0.clone());
-                    let left = hits.iter().rev().find(|h| h.1 < 0).map(|h| h.0.clone());
-                    e.branch = came.map(|came| OnBranch { came, left });
+                    let line = Line { steps, trees, cut: line.cut };
+                    let (hits, left) = self.commits_of(&line, needle, p)?;
+                    e.branch = on_branch(&hits);
+                    if e.branch.is_none() && !left.is_empty() {
+                        // Perhaps in a file that is not counted there. When it came to the main line, too, that one is
+                        // told below.
+                        side = Some((line, left));
+                    }
                 }
             }
         }
         let left = self.left();
         if !left.is_empty() {
-            let mut paths: Vec<String> = left.iter().map(|l| l.path.clone()).collect();
-            paths.sort();
-            paths.dedup();
-            let every = Skip(0).also(Reason::Missing);
-            let walked = walk(&self.repo, &self.line()?, every, Area::only(&paths), p)?;
-            e.outside_searched = walked.left.is_empty() && walked.events.len() <= MOST_VERSIONS;
-            if walked.events.len() <= MOST_VERSIONS {
-                let task = Task { needle: Some(needle), ..Task::new(every.also(Reason::Binary)) };
-                let hits = count(self.repo.store()?, walked, task, p)?.needle();
+            let (hits, all) = self.in_left(&self.line()?, &left, needle, p)?;
+            e.outside_searched = all;
+            if let Some(hits) = hits {
                 let life = Life::of(&hits);
                 if let Some(first) = life.first {
                     let there = life.left().map_or(self.steps() as u32 - 1, |s| s - 1);
@@ -617,7 +654,33 @@ impl List {
                 }
             }
         }
+        if let Some((line, left)) = side.filter(|_| e.outside.is_none()) {
+            let (hits, all) = self.in_left(&line, &left, needle, p)?;
+            e.branches_searched = all;
+            e.branch = hits.and_then(|h| on_branch(&of_steps(&line, h)));
+        }
         Ok(e)
+    }
+    /// Searches these files, which are not counted, in all versions that the steps of a line brought. `None`: they are too
+    /// many. The second answer: everything could be searched.
+    fn in_left(
+        &self,
+        line: &Line,
+        left: &[Left],
+        needle: &Needle,
+        p: &Progress,
+    ) -> Result<(Option<Hits>, bool), Error> {
+        let mut paths: Vec<String> = left.iter().map(|l| l.path.clone()).collect();
+        paths.sort();
+        paths.dedup();
+        let every = Skip(0).also(Reason::Missing);
+        let walked = walk(&self.repo, line, every, Area::only(&paths), p)?;
+        if walked.events.len() > MOST_VERSIONS {
+            return Ok((None, false));
+        }
+        let all = walked.left.is_empty();
+        let task = Task { needle: Some(needle), ..Task::new(every.also(Reason::Binary)) };
+        Ok((Some(count(self.repo.store()?, walked, task, p)?.needle()), all))
     }
     /// Words that stood as a password or a key in any line of any version that is counted.
     pub fn secret_words(&self, p: &Progress) -> Result<HashSet<Vec<u8>>, Error> {
@@ -629,10 +692,11 @@ impl List {
     /// Words that came for the first time with the change in which this one went. git has no question for that.
     pub fn successors(&self, word: &str, step: u32, lost: i64, p: &Progress) -> Result<Vec<(String, i64)>, Error> {
         let births: Vec<Birth> = self
-            .new_words(step, p)?
+            .born(step, p)?
             .into_iter()
-            .filter(|n| n.first == step && is_name(&n.word))
-            .map(|n| Birth { word: n.word, n: n.came, now: n.now })
+            .filter(|b| is_name(&b.0))
+            // How often it is there now plays no part in the choice.
+            .map(|(word, n)| Birth { word, n, now: 0 })
             .collect();
         Ok(successors(word, lost, &births).into_iter().map(|b| (b.word.clone(), b.n)).collect())
     }

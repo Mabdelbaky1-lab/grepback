@@ -63,9 +63,10 @@ pub fn main_line(repo: &Repo, tip: Oid, mut known: impl FnMut(&Oid) -> bool) -> 
     Ok((line, stop))
 }
 
-/// Every commit of every branch that was merged into `tip`, by day. Merges are left out, like in `git log -S`:
-/// they only bring what other commits wrote. `None`: there are more commits than `most`.
-pub fn all_commits(repo: &Repo, tip: Oid, most: usize) -> Result<Option<Line>, Error> {
+/// Every commit of every branch that was merged into `tip`, by day. Without `merges` those are left out, like in
+/// `git log -S`: nearly always they only bring what other commits wrote. But a person can write into a merge, too, so who
+/// wants to say "never" has to look at them, each compared with its first parent. `None`: more commits than `most`.
+pub fn all_commits(repo: &Repo, tip: Oid, merges: bool, most: usize) -> Result<Option<Line>, Error> {
     let mut r = repo.reader(1 << 24)?;
     let mut seen = std::collections::HashMap::from([(tip, None)]);
     let mut todo = vec![tip];
@@ -82,8 +83,9 @@ pub fn all_commits(repo: &Repo, tip: Oid, most: usize) -> Result<Option<Line>, E
                 None
             });
         }
-        if c.parents.len() < 2 {
-            let step = Step { id, date: c.committed, merge: false, title: c.title };
+        let merge = c.parents.len() > 1;
+        if merges || !merge {
+            let step = Step { id, date: c.committed, merge, title: c.title };
             list.push((step, c.parents.first().copied(), c.tree));
         }
     }

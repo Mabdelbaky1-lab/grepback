@@ -3,7 +3,7 @@
 use crate::count::{count, Task};
 use crate::day::{self, DAY};
 use crate::list::List;
-use crate::skip::HEAD;
+use crate::skip::{Left, Reason, HEAD};
 use crate::stay::{by_content, count_stays};
 use crate::story::Still;
 use crate::walk::{all_commits, walk, Line, Step};
@@ -168,6 +168,12 @@ impl Check {
     }
 }
 
+/// Commits, and how much each one changed a number.
+pub(crate) type Commits = Vec<(Step, i64)>;
+pub(crate) fn of_steps(line: &Line, hits: Vec<(u32, i64)>) -> Commits {
+    hits.into_iter().map(|(k, n)| (line.steps[k as usize].clone(), n)).collect()
+}
+
 const CONTEXT: usize = 2;
 const PLACES: usize = 3;
 
@@ -302,18 +308,22 @@ impl List {
     }
     /// Every commit of every merged branch that changed the number of this text, oldest first.
     /// The list knows only the main line, so this reads the history again.
-    pub fn commits(&self, needle: &Needle, p: &Progress) -> Result<Vec<(Step, i64)>, Error> {
-        let line = all_commits(&self.repo, self.tip, usize::MAX)?;
-        line.map_or(Ok(vec![]), |line| self.commits_of(&line, needle, p))
+    pub fn commits(&self, needle: &Needle, p: &Progress) -> Result<Commits, Error> {
+        let line = all_commits(&self.repo, self.tip, false, usize::MAX)?;
+        line.map_or(Ok(vec![]), |line| Ok(self.commits_of(&line, needle, p)?.0))
     }
-    pub(crate) fn commits_of(&self, line: &Line, needle: &Needle, p: &Progress) -> Result<Vec<(Step, i64)>, Error> {
+    /// Also the files that were not counted there.
+    pub(crate) fn commits_of(&self, line: &Line, needle: &Needle, p: &Progress) -> Result<(Commits, Vec<Left>), Error> {
         let mut walked = walk(&self.repo, line, self.skip, self.area(), p)?;
         // Files that the main line leaves out are left out here, too.
-        let out = self.left().into_iter().filter(|l| by_content(l.reason)).map(|l| l.path).collect();
+        let out: HashSet<String> = self.left().into_iter().filter(|l| by_content(l.reason)).map(|l| l.path).collect();
         walked.without(&out);
         let task = Task { needle: Some(needle), ..Task::new(self.skip) };
-        let hits = count(self.repo.store()?, walked, task, p)?.needle();
-        Ok(hits.into_iter().map(|(k, n)| (line.steps[k as usize].clone(), n)).collect())
+        let c = count(self.repo.store()?, walked, task, p)?;
+        let hits = of_steps(line, c.needle());
+        let mut left = c.left;
+        left.extend(out.into_iter().map(|path| Left { path, reason: Reason::Minified, hits: vec![] }));
+        Ok((hits, left))
     }
 
     /// Words that came for the first time with step `since` or later, and are still there.
@@ -359,6 +369,32 @@ impl List {
         let mut out: Vec<New> = out.into_values().filter(|n| n.now > 0).collect();
         out.sort_unstable_by(|a, b| b.now.cmp(&a.now).then_with(|| a.word.cmp(&b.word)));
         Ok(out)
+    }
+
+    /// Words that came for the first time with this step, and how often. Also those that have gone since.
+    pub(crate) fn born(&self, step: u32, p: &Progress) -> Result<Vec<(String, i64)>, Error> {
+        let mut base = 0;
+        for piece in 0..self.pieces.len() {
+            let keep = self.pieces[piece].1 as u32;
+            if step >= base + keep {
+                base += keep;
+                continue;
+            }
+            let look = |e: &crate::index::Entry, hits: &dyn Fn() -> Result<Hits, Error>| {
+                if e.first + base != step {
+                    return Ok(None);
+                }
+                for (s, k) in &self.pieces[..piece] {
+                    if s.find(&e.word)?.is_some_and(|(_, hits)| hits.iter().any(|h| (h.0 as usize) < *k)) {
+                        return Ok(None);
+                    }
+                }
+                let n = hits()?.first().map_or(0, |h| h.1);
+                Ok(Some((String::from_utf8_lossy(&e.word).into_owned(), n)))
+            };
+            return self.all(piece, p, b"", look, |_| false);
+        }
+        Ok(vec![])
     }
 
     /// Words that were there before step `since` and are gone now.

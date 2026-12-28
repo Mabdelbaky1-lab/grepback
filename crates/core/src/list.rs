@@ -233,11 +233,20 @@ impl List {
     }
     /// Files that are left out because of their content just before or just after a step.
     pub fn out_at(&self, step: u32) -> std::collections::HashSet<String> {
-        let there = |l: &Left, step: Option<u32>| {
-            step.is_some_and(|s| l.hits.iter().filter(|h| h.0 <= s).map(|h| h.1).sum::<i32>() > 0)
-        };
-        let mine = |l: &Left| by_content(l.reason) && (there(l, Some(step)) || there(l, step.checked_sub(1)));
-        self.left().into_iter().filter(mine).map(|l| l.path).collect()
+        // How many of each file before the step, and after it. Nothing is copied: this is asked for thousands of steps.
+        let mut there: HashMap<(&str, Reason), [i32; 2]> = HashMap::new();
+        let mut base = 0;
+        for (s, keep) in &self.pieces {
+            for l in s.left.iter().filter(|l| by_content(l.reason)) {
+                let n = there.entry((&l.path, l.reason)).or_default();
+                for h in l.hits.iter().take_while(|h| (h.0 as usize) < *keep && h.0 + base <= step) {
+                    n[0] += if h.0 + base < step { h.1 } else { 0 };
+                    n[1] += h.1;
+                }
+            }
+            base += *keep as u32;
+        }
+        there.into_iter().filter(|x| x.1.iter().any(|n| *n > 0)).map(|x| x.0 .0.to_string()).collect()
     }
     pub fn size(&self) -> u64 {
         self.pieces.iter().map(|p| p.0.size).sum()
