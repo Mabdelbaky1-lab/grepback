@@ -17,9 +17,12 @@ export async function chrome() {
   const tabs = await (await fetch(`http://127.0.0.1:${new URL(ws).port}/json`)).json();
   const s = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => s.onopen = r);
   let id = 0; const wait = new Map(), events = [];
-  s.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)(d); wait.delete(d.id) } else events.push(d) };
-  const call = (method, params = {}) => new Promise((r, j) => { const i = ++id; wait.set(i, d => d.error ? j(Error(method + ' ' + JSON.stringify(d.error))) : r(d.result)); s.send(JSON.stringify({ id: i, method, params })) });
-  for (const x of ['Page', 'Runtime', 'Log', 'Network']) await call(x + '.enable');
+  // A page that broke down answers nothing any more, and one that is stuck neither. Nobody waits for them for ever.
+  const lost = why => { for (const [i, f] of wait) { wait.delete(i); f({ error: why }) } };
+  s.onclose = () => lost('Chrome is gone');
+  s.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { const f = wait.get(d.id); wait.delete(d.id); if (f) f(d) } else if (d.method === 'Inspector.targetCrashed') lost('the page broke down'); else events.push(d) };
+  const call = (method, params = {}) => new Promise((r, j) => { const i = ++id, t = setTimeout(() => { wait.delete(i); j(Error(method + ': no answer for two minutes ' + String(params.expression || '').slice(0, 120))) }, 120000); wait.set(i, d => { clearTimeout(t); d.error ? j(Error(method + ' ' + JSON.stringify(d.error) + ' ' + String(params.expression || '').slice(0, 120))) : r(d.result) }); s.send(JSON.stringify({ id: i, method, params })) });
+  for (const x of ['Inspector', 'Page', 'Runtime', 'Log', 'Network']) await call(x + '.enable');
   await call('Emulation.setFocusEmulationEnabled', { enabled: true });
   const js = async e => { const r = await call('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails).slice(0, 600)); return r.result.value };
   const until = async (e, most = 15000) => { for (const t = Date.now(); Date.now() - t < most; await sleep(50)) { try { if (await js(e)) return true } catch {} } return false };

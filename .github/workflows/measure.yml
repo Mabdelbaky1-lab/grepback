@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       projects:
-        description: "names with spaces between them: git cpython react linux; page-NAME: how large is the page of a project of site/projects.json"
+        description: "names with spaces between them: git cpython react linux; page-NAME: how large is the page of a project of site/projects.json; look-RUN: looks once more at the pages of an earlier run of pages"
         default: "git cpython react"
       least:
         description: "page-NAME: words that were there so often at the same time, one page for each number"
@@ -18,6 +18,7 @@ on:
         default: ""
 permissions:
   contents: read
+  actions: read # for look-RUN, which takes the pages of another run
 jobs:
   measure:
     runs-on: ubuntu-24.04
@@ -36,6 +37,7 @@ jobs:
           LEAST: ${{ inputs.least }}
           WORDS: ${{ inputs.words }}
           WHERE: ${{ inputs.where }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set +e
           {
@@ -51,6 +53,7 @@ jobs:
             for p in $PROJECTS; do
               [ "$(date +%s)" -gt $((DEADLINE - 180)) ] && { echo "no time left for $p"; continue; }
               case $p in
+                look-*)  proof/look_again.sh "${p#look-}" "$PWD/lab/sizes" ;;
                 page-*)  WORK=$RUNNER_TEMP/sizes OUT=$PWD/lab/sizes proof/sizes.sh "${p#page-}" $LEAST ;;
                 git)     PLAIN=1 LOG=120 CHECK=500 WORDS=16 REGEX=0 proof/measure.sh git https://github.com/git/git.git 50 strbuf_addf sha1_to_hex hashmap_entry ;;
                 git-check) QUICK=1 CHECK=500 WORDS=16 REGEX=0 proof/measure.sh git https://github.com/git/git.git 50 strbuf_addf ;;
