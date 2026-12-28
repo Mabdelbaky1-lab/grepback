@@ -386,10 +386,14 @@ pub fn make_parts(l: &List, o: &Options, p: &Progress) -> Result<Vec<(String, Ve
     let mut parts = Parts::default();
     let steps = parts.put('s', x.steps.iter().map(Vec::as_slice), STEP_FILE, &[]);
     // The first picture must not wait for the neighbours of its words.
-    let block = |w: &String| x.words.blocks.partition_point(|b| b.0 <= key(w)).checked_sub(1);
-    let first: Vec<usize> = x.start.iter().take(3).filter_map(block).collect();
-    let words = parts.put('w', x.words.blocks.iter().map(|b| b.1.as_slice()), FILE, &first);
-    let lines = parts.put('l', lines.iter().map(Vec::as_slice), FILE, &[]);
+    let start: Vec<Vec<u8>> = x.start.iter().take(3).map(|w| key(w)).collect();
+    let first = |firsts: Vec<&[u8]>| -> Vec<usize> {
+        start.iter().filter_map(|w| firsts.partition_point(|b| *b <= &w[..]).checked_sub(1)).collect()
+    };
+    let alone = first(x.words.blocks.iter().map(|b| b.0.as_slice()).collect());
+    let words = parts.put('w', x.words.blocks.iter().map(|b| b.1.as_slice()), FILE, &alone);
+    let alone = first(groups.iter().map(|g| g[0].0.as_slice()).collect());
+    let lines = parts.put('l', lines.iter().map(Vec::as_slice), FILE, &alone);
     let mut j = Json::default();
     let three = |j: &mut Json, x: &[usize; 3]| {
         x.iter().for_each(|n| {

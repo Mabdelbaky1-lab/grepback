@@ -118,6 +118,8 @@ pub struct Part {
     last: Vec<u32>,
     /// A heap with more bytes than that is put in order.
     full: Vec<usize>,
+    /// The first of these limits.
+    least: usize,
     left: Vec<(u32, Reason)>,
     /// Hits of the one piece of text that was asked for.
     needle: Vec<(u32, i64)>,
@@ -146,7 +148,8 @@ impl Default for Part {
             words: Words::default(),
             heaps: vec![vec![]; HEAPS],
             last: vec![0; HEAPS],
-            full: vec![FULL; HEAPS],
+            full: vec![FULL / HEAPS; HEAPS],
+            least: FULL / HEAPS,
             left: vec![],
             needle: vec![],
             secrets: HashSet::new(),
@@ -176,7 +179,7 @@ impl Part {
         for of_word in hits.chunk_by(|a, b| a.word == b.word) {
             self.add(k, of_word);
         }
-        self.full[k] = FULL.max(2 * self.heaps[k].len());
+        self.full[k] = self.least.max(2 * self.heaps[k].len());
         self.heaps[k].shrink_to(self.full[k]);
     }
     /// Writes the hits of one word, in the order of their steps, behind the others of its heap.
@@ -294,6 +297,8 @@ pub fn count(store: &Store, walked: Walked, task: Task, p: &Progress) -> Result<
     p.start("counting the words", roots.len());
     let parts = each(p, roots.len(), |todo| {
         let mut f = Family::new(store, &nodes, &first, &children, &events, task);
+        f.part.least = FULL / HEAPS / p.threads;
+        f.part.full = vec![f.part.least; HEAPS];
         while let Some(k) = todo.next() {
             f.run(roots[k])?;
         }
@@ -463,8 +468,9 @@ struct Family<'a> {
 }
 /// So many hits are held at once by one thread: 8 MB, and the same again while they are sorted.
 const MANY: usize = 1 << 19;
-/// A heap that has grown to so many bytes is put in order for the first time.
-const FULL: usize = 256 << 10;
+/// When the heaps of all threads together have grown to about so many bytes, they are put in order for the first time. It
+/// takes time, so smaller histories are left alone.
+const FULL: usize = 256 << 20;
 
 /// In order, with one hit for each word and step, and without those that cancel each other.
 fn sort(hits: &mut Vec<Hit>, spare: &mut Vec<Hit>) {
