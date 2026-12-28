@@ -79,7 +79,7 @@ The check reads commits, not open files. So it fits before a push, not before a 
 grepback getUser --base "$(git merge-base HEAD origin/main)"
 ```
 
-`git merge-base` names the commit at which your branch left the main branch. So only what your branch added counts. With `--base origin/main` alone a branch that is some days old can fail although it added nothing, because others have removed some in the meantime. The answer then says so.
+`git merge-base HEAD origin/main` names the commit at which your branch left the main branch. So only what your branch added counts. With `--base origin/main` alone a branch that is some days old can fail although it added nothing, because others have removed some in the meantime. The answer then says so.
 
 ## Good to know
 
