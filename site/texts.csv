@@ -14,4 +14,4 @@ word.title3,"{w}, {v} and {x} in {p}: the life of three words",{w} و{v} و{x} �
 word.go,See it change by change,شاهدها تغييرًا بعد تغيير,"small page for a link, the link to the large page"
 page.title,The life of any word in {p},سيرة أي كلمة في {p},title of a project in a link
 none.title,This page is not here,هذه الصفحة غير موجودة,the page for a wrong address
-none.lead,"The pages are made again every week, and their files get new names. Start from the first page.",تُنشأ الصفحات من جديد كل أسبوع، وتتغير أسماء ملفاتها. ابدأ من الصفحة الأولى.,the page for a wrong address
+none.lead,"The pages are made again from time to time, and their files get new names. Start from the first page.",تُنشأ الصفحات من جديد من وقت إلى آخر، وتتغير أسماء ملفاتها. ابدأ من الصفحة الأولى.,the page for a wrong address

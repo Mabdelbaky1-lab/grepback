@@ -189,7 +189,12 @@ impl Read {
         self.seen.resize(self.words.len(), [0; 2]);
         mine.iter().for_each(|&k| self.seen[k as usize][0] += 1);
         crate::people::addresses(text, &mut |a| {
-            words::all(a, &mut |w| self.seen[self.words.number(w) as usize][1] += 1);
+            words::all(a, &mut |w| {
+                // An address can begin in the middle of a word. Such a piece is none of the words of the text.
+                if let Some(n) = self.seen.get_mut(self.words.number(w) as usize) {
+                    n[1] += 1;
+                }
+            });
         });
         mine.sort_unstable();
         mine.dedup();

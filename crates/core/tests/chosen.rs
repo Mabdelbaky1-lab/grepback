@@ -204,3 +204,25 @@ fn rare_words_can_stay_out() {
     // No room at all is no reason to run for ever.
     assert!(page(0, 0).0.contains("\"words\":"));
 }
+
+/// A handle from a mail address is answered when somebody types it, but nothing brings it up. An address can begin in the
+/// middle of a word: then the piece is no word of its own.
+#[test]
+fn handles_are_not_proposed() {
+    let l = Lab::init("handles", &[]);
+    l.write("a.py", "def useful():\n    pass\n# by sexample@site.example, usefully\n".as_bytes());
+    l.commit("one");
+    l.write("b.py", "# \u{e9}omuster@site.example\ndef useful():\n    pass\n".as_bytes());
+    l.commit("two");
+    l.git(&["tag", "v1"]);
+    l.write("a.py", "def useful():\n    pass\n".as_bytes());
+    l.write("b.py", "def useful():\n    pass\n".as_bytes());
+    l.commit("three");
+    let all = list(&l.0, &Wish::default()).unwrap();
+    let o = Options { name: "x".into(), most: 1 << 24, public: true, ..Options::default() };
+    let files = make_parts(&all, &o, &Progress::new(2)).unwrap();
+    let head = String::from_utf8(files.iter().find(|f| f.0 == "head.json").unwrap().1.clone()).unwrap();
+    let since = &head[head.find("\"since\"").unwrap()..];
+    assert!(since.contains("usefully") && !since.contains("sexample"), "{since}");
+    assert!(files.iter().any(|f| f.0.starts_with("w-") && holds(&open(&f.1), "sexample")));
+}
