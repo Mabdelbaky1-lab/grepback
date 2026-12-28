@@ -249,3 +249,78 @@ fn the_same_letters_in_other_signs() {
     assert_eq!(all.near("caf\u{e9}", 5, &p).unwrap(), ["cafe\u{301}"]);
     assert_eq!(all.near("re\u{301}sume\u{301}", 5, &p).unwrap(), ["r\u{e9}sum\u{e9}"]);
 }
+
+/// Three places on side branches where a word can hide from a search that only follows what single changes brought.
+#[test]
+fn never_looks_into_every_corner_of_a_branch() {
+    let l = Lab::init("corners", &[]);
+    l.write("k", b"k\n");
+    l.commit("one");
+    let back = |title: &str| {
+        l.git(&["checkout", "-q", "main"]);
+        l.git(&["merge", "-q", "--no-ff", "-m", title, "side"]);
+        l.git(&["branch", "-q", "-D", "side"]);
+    };
+    // In a folder that is not counted, and it never reached the main line.
+    l.git(&["checkout", "-q", "-b", "side"]);
+    l.write("vendor/lib.c", b"copiedOnly()\n");
+    l.commit("bring a library");
+    l.git(&["rm", "-q", "-r", "vendor"]);
+    l.write("n", b"n\n");
+    l.commit("without the library");
+    back("Merge one");
+    // Written into a merge inside of the branch, by hand. No other change ever brought it.
+    for (n, word) in ["mergedOnly", "mergedTwice"].into_iter().enumerate() {
+        l.git(&["checkout", "-q", "-b", "side"]);
+        l.git(&["checkout", "-q", "-b", "inner"]);
+        l.write(&format!("inner{n}"), b"i\n");
+        l.commit("inner");
+        l.git(&["checkout", "-q", "side"]);
+        l.write(&format!("outer{n}"), b"o\n");
+        l.commit("outer");
+        l.git(&["merge", "-q", "--no-ff", "--no-commit", "inner"]);
+        l.write("hand", format!("{word}\n").as_bytes());
+        l.commit("Merge inner, with a hand");
+        l.git(&["branch", "-q", "-D", "inner"]);
+        if n == 0 {
+            l.git(&["rm", "-q", "hand"]);
+            l.commit("away with the hand");
+            back("Merge two");
+        } else {
+            // It goes with the merge into the main line.
+            l.git(&["checkout", "-q", "main"]);
+            l.git(&["merge", "-q", "--no-ff", "--no-commit", "side"]);
+            l.git(&["rm", "-q", "-f", "hand"]);
+            l.commit("Merge three, without the hand");
+        }
+    }
+    let all = open(&l);
+    for (word, came, left) in [
+        ("copiedOnly", "bring a library", Some("without the library")),
+        ("mergedOnly", "Merge inner, with a hand", Some("away with the hand")),
+        ("mergedTwice", "Merge inner, with a hand", None),
+    ] {
+        let (s, e) = told(&all, word);
+        assert_eq!(s, "only_on_branches", "{word}");
+        let b = e.branch.unwrap();
+        assert_eq!((b.came.title.as_str(), b.left.as_ref().map(|s| s.title.as_str())), (came, left), "{word}");
+    }
+    assert_eq!(told(&all, "zebra").0, "never");
+}
+
+/// The words that came in the change in which another one went, also when they have gone since.
+#[test]
+fn what_took_its_place() {
+    let l = Lab::init("place", &[]);
+    for (n, name) in ["getUser", "fetchUser", "loadUser"].into_iter().enumerate() {
+        l.write("a", format!("{name}()\n").repeat(9).as_bytes());
+        l.commit(&format!("step {n}"));
+        // Each change alone, so that the list has several pieces.
+        open(&l);
+    }
+    let p = Progress::new(2);
+    for all in [open(&l), list(&l.0, &Wish { fresh: true, ..Wish::default() }).unwrap()] {
+        assert_eq!(all.successors("getUser", 1, 9, &p).unwrap(), [("fetchUser".to_string(), 9)]);
+        assert_eq!(all.successors("fetchUser", 2, 9, &p).unwrap(), [("loadUser".to_string(), 9)]);
+    }
+}

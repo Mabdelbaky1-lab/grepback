@@ -112,22 +112,43 @@ pub fn line(s: &str) -> String {
 }
 /// The words that stand in the secrets of a line and look like one. A page does not list them.
 pub fn words_of(line: &[u8], give: &mut impl FnMut(&[u8])) {
-    // A quick look first: nearly all lines hold none of these.
-    const SIGNS: [&[u8; 3]; 12] =
-        [b"pas", b"pwd", b"sec", b"tok", b"key", b"cre", b"://", b"ear", b"asi", b"cur", b"mys", b"mar"];
-    let sign = |w: &[u8]| SIGNS.iter().any(|s| w.iter().zip(*s).all(|(a, b)| a.to_ascii_lowercase() == *b));
-    if line.len() > 5000 || !line.windows(3).any(sign) {
+    // Two quick looks first. Nearly all lines hold no word that could be given, or no sign of a secret.
+    if line.len() > 5000 || !line.split(|b| !in_word(*b)).any(looks_like_one) {
+        return;
+    }
+    if !line.windows(3).any(|w| SIGNS[0][w[0] as usize] & SIGNS[1][w[1] as usize] & SIGNS[2][w[2] as usize] != 0) {
         return;
     }
     let text = String::from_utf8_lossy(line);
     for f in finds(&text) {
         crate::words::all(&text.as_bytes()[f.from..f.to], &mut |w| {
-            if w.len() >= 6 && w.iter().any(u8::is_ascii_digit) && w.iter().any(u8::is_ascii_alphabetic) {
+            if looks_like_one(w) {
                 give(w);
             }
         });
     }
 }
+fn looks_like_one(w: &[u8]) -> bool {
+    w.len() >= 6 && w.iter().any(u8::is_ascii_digit) && w.iter().any(u8::is_ascii_alphabetic)
+}
+fn in_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b > 127
+}
+/// Three letters, small or large, without which [`finds`] finds nothing but whole keys, which hide themselves. For each of
+/// the three places and each byte: one bit for every sign that has this byte there.
+static SIGNS: [[u16; 256]; 3] = {
+    const ALL: [&[u8; 3]; 12] =
+        [b"pas", b"pwd", b"sec", b"tok", b"key", b"cre", b"://", b"ear", b"asi", b"cur", b"mys", b"mar"];
+    let mut t = [[0; 256]; 3];
+    let mut k = 0;
+    while k < 36 {
+        let b = ALL[k / 3][k % 3];
+        t[k % 3][b as usize] |= 1 << (k / 3);
+        t[k % 3][b.to_ascii_uppercase() as usize] |= 1 << (k / 3);
+        k += 1;
+    }
+    t
+};
 
 struct Find {
     from: usize,

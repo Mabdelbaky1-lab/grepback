@@ -60,13 +60,14 @@ pub fn about(j: &mut Json, l: &List) {
 /// |---|---|
 /// | `there`, `gone` | in the counted files of the main line |
 /// | `only_on_branches` | it came and went on a merged branch: tried and thrown away |
-/// | `only_in_uncounted` | it stood only in files that are not counted |
+/// | `only_in_uncounted` | it stands, or stood, only in files that are not counted. When it still does, this is said even if a branch had it, too |
 /// | `never` | nowhere in this history |
 /// | `not_found` | not found, but not everything could be looked at |
 pub fn status(l: &List, life: &Life, e: Option<&Elsewhere>) -> &'static str {
     match (life.first, life.left(), e) {
         (Some(_), None, _) => "there",
         (Some(_), Some(_), _) => "gone",
+        (_, _, Some(e)) if e.outside.as_ref().is_some_and(|o| o.now > 0) => "only_in_uncounted",
         (_, _, Some(e)) if e.branch.is_some() => "only_on_branches",
         (_, _, Some(e)) if e.outside.is_some() => "only_in_uncounted",
         (_, _, Some(e)) if e.all() && !l.cut() => "never",

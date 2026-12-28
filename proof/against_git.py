@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proves the counts against git itself. Shares no code with grepback: the rules are written down here a second time.
 
-  python3 -I proof/against_git.py GREPBACK REPOSITORY [--steps 200] [--words 200] [--seed 1] [--tip REV]
+  python3 -I proof/against_git.py GREPBACK REPOSITORY [--steps 200] [--words 200] [--seed 1] [--tip REV] [--not PATH ...]
 
 1. Steps chosen by chance: every word of every file of that commit, as git gives the files, against the list.
 2. Words chosen by chance: first use and end against `git log -S` with whole words.
@@ -55,6 +55,7 @@ COPIES = set(b"node_modules bower_components vendor third_party third-party thir
 SMALL = (b".min.js", b".min.mjs", b".min.css", b".js.map", b".mjs.map", b".css.map")
 def path_out(path):
     *folders, name = path.split(b"/")
+    if any(path == n or path.startswith(n + b"/") for n in NOT): return True
     return name in LOCKS or name.endswith(SMALL) or any(f in COPIES for f in folders)
 def content_out(data):
     if b"\0" in data[:8000] or len(data) > 2 << 20: return True
@@ -71,10 +72,12 @@ ap = argparse.ArgumentParser()
 ap.add_argument("program"); ap.add_argument("repository")
 ap.add_argument("--steps", type=int, default=200); ap.add_argument("--words", type=int, default=200)
 ap.add_argument("--regex", type=int, default=10); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--tip", default="HEAD"); ap.add_argument("--list-dir", dest="list")
+ap.add_argument("--not", dest="leave", action="append", default=[], help="a path that is left out; can be given again")
 ap.add_argument("--grep", nargs="*", help="only these words, with git grep"); ap.add_argument("--seconds", type=int, default=600)
 a = ap.parse_args()
 chance = random.Random(a.seed)
-extra = ["--tip", a.tip] + (["--list-dir", a.list] if a.list else [])
+extra = ["--tip", a.tip] + (["--list-dir", a.list] if a.list else []) + sum((["--not", n] for n in a.leave), [])
+NOT = [n.encode().rstrip(b"/") for n in a.leave]
 def git(*args):
     env = dict(os.environ, LC_ALL="C")
     return subprocess.run(["git", "-C", a.repository, *args], stdout=subprocess.PIPE, check=True, env=env).stdout
