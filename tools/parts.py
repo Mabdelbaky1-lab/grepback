@@ -87,11 +87,11 @@ def read_parts(folder):
         for k, v in json.loads(block(*where)).items(): last[k].update(v)
     return head, (block(*x[1:]) for x in head["word_blocks"]), [block(*x) for x in head["step_blocks"]], last, lambda x: json.loads(block(*x[1:]))
 
-def since(tags, words):
+def since(tags, words, versions=12):
     """What came for the first time and what went since a version, by the rule of the page (`since` in web/app.js): words of
     files written by hand, those in most files first. The number is the count now, or the last one before the word went."""
     out = []
-    for step, name, *beside in tags[-12:]:  # a version made on a branch beside the main line has a 1 at its end
+    for step, name, *beside in tags[max(0, len(tags) - versions):]:  # a version made on a branch beside the main line has a 1 at its end
         came, gone = [], []
         for w, files, hits in words:
             if not files or len(w.encode("utf-16-le")) > 56: continue
@@ -171,7 +171,7 @@ def compare(page, folder):
     for sign, x in zip(keys, parts[0]["last_blocks"]):
         mine = sorted(key(w) for part in parts[4](x).values() for w in part)
         same("the sign of a block of last lines", last < sign <= mine[0], True); last = mine[-1]
-    same("what came and went since a version", since(one[0]["tags"], news), parts[0]["since"])
+    same("what came and went since a version", since(one[0]["tags"], news, len(parts[0]["since"])), parts[0]["since"])
     on_disk = {f for f in os.listdir(folder) if f.endswith(".bin")}
     same("the files", {f + ".bin" for f in parts[0]["files"]}, on_disk)
     # The blocks of the parts are cut at 24 KB, so that the first picture of a large project comes soon on a phone network.

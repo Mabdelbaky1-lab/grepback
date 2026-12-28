@@ -63,7 +63,8 @@ pub fn is_name(w: &str) -> bool {
 /// `None`: the project is too large for this question. `people`: gets the names that stand behind "Copyright" there, and
 /// the words that stand there as a password.
 pub fn files_of(l: &List, steps: &[u32], people: &mut People) -> Result<Option<Files>, Error> {
-    files_at(l, steps, people, &Progress::new(1))
+    let newest = &steps[steps.len().saturating_sub(1)..];
+    Ok(files_at(l, newest, steps, people, &Progress::new(1))?.map(|x| x.0))
 }
 pub type Files = HashMap<Vec<u8>, u32>;
 /// What one thread read.
@@ -78,16 +79,27 @@ struct Read {
     seen: Vec<[u32; 2]>,
     size: usize,
 }
-/// The same with all threads. Of a large project it reads the last of these states first, then others spread over the time,
-/// until it has read a gigabyte.
-pub fn files_at(l: &List, steps: &[u32], people: &mut People, p: &Progress) -> Result<Option<Files>, Error> {
+/// The same with all threads. First the states of `wanted`, the newest one first: a list of what went since a version is only
+/// right when somebody has read that version. Then those of `steps`, spread over the time, until another gigabyte is read. The
+/// second answer: so many of `wanted` were read. Only a very large project has more than there is time for.
+pub fn files_at(
+    l: &List,
+    wanted: &[u32],
+    steps: &[u32],
+    people: &mut People,
+    p: &Progress,
+) -> Result<Option<(Files, usize)>, Error> {
     const ENOUGH: usize = 1 << 30;
+    const MOST: usize = 12 << 30;
     const TOGETHER: usize = 32;
-    let mut order: Vec<u32> = steps.iter().rev().take(1).copied().collect();
+    let mut order: Vec<u32> = wanted.iter().rev().copied().collect();
     for gap in [8, 4, 2, 1] {
         let more: Vec<u32> = steps.iter().step_by(gap).filter(|s| !order.contains(s)).copied().collect();
         order.extend(more);
     }
+    // Bytes of all texts that may be read.
+    let mut enough = if wanted.len() > 1 { MOST } else { ENOUGH };
+    let mut read = 0;
     let mut numbers = Words::default();
     let mut texts: HashMap<Place, Vec<u32>> = HashMap::new();
     let mut best: Vec<u32> = vec![];
@@ -137,7 +149,11 @@ pub fn files_at(l: &List, steps: &[u32], people: &mut People, p: &Progress) -> R
         here.iter().flat_map(|b| &texts[b]).for_each(|&id| now[id as usize] += 1);
         best.resize(now.len(), 0);
         best.iter_mut().zip(now).for_each(|(a, b)| *a = b.max(*a));
-        if size > ENOUGH {
+        read += 1;
+        if read == wanted.len() && read > 1 {
+            enough = MOST.min(size + ENOUGH);
+        }
+        if size > enough {
             break;
         }
     }
@@ -148,7 +164,8 @@ pub fn files_at(l: &List, steps: &[u32], people: &mut People, p: &Progress) -> R
     let mail = mail.map(|(k, _)| String::from_utf8_lossy(numbers.get(k as u32)).into_owned());
     people.parts.extend(mail.filter(|w| w != "example"));
     let there = best.iter().enumerate().filter(|x| *x.1 > 0);
-    Ok(Some(there.map(|(k, n)| (numbers.get(k as u32).to_vec(), *n)).collect()))
+    let files = there.map(|(k, n)| (numbers.get(k as u32).to_vec(), *n)).collect();
+    Ok(Some((files, read.min(wanted.len()))))
 }
 impl Read {
     /// The different words of a text.

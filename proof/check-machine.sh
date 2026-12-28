@@ -18,7 +18,7 @@ for f in glob.glob("samples/*.tsv"):
         if len(p) != 3 or not all(p) or not 1 <= len(p[0].split()) <= 3 or set(holes(p[1] + p[2])) - {"{n}", "{u}"} or holes(p[1]) != holes(p[2]): bad.append("%s, line %d" % (f, n))
 for f in ("site/projects.json", "site/trial.json"):
     for p in json.load(open(f, encoding="utf-8"))["projects"]:
-        if set(p) != {"name", "title", "url", "licence", "on", "looked_at", "start", "not", "words"} or len(p["start"]) > 3 or not p["licence"]: bad.append(f + ": " + p["name"])
+        if set(p) - {"every", "least"} != {"name", "title", "url", "licence", "on", "looked_at", "start", "not", "words"} or p.get("every", "month") != "month" or len(p["start"]) > 3 or not p["licence"]: bad.append(f + ": " + p["name"])
         if p["on"] and f == "site/projects.json" and not (p["start"] and os.path.exists("samples/%s.tsv" % p["name"])): bad.append(p["name"] + " is switched on without words")
         if len(set(p["not"])) != len(p["not"]) or any(x.startswith(("/", "./")) or x.endswith("/") for x in p["not"]): bad.append(p["name"] + ": a path")
 print("\n".join(bad) or "names, texts and sentences fit"); sys.exit(1 if bad else 0)

@@ -2,7 +2,8 @@
 """What lies behind the numbers of a word, for whoever writes a sentence about it (samples/NAME.tsv): in which folders it stands
 today, and which changes took most of it away or brought most of it.
 
-  python3 -I proof/where.py GREPBACK REPOSITORY [--not PATH ...] WORD ...      WORD:PATH,PATH also names the commits that changed it there
+  python3 -I proof/where.py GREPBACK REPOSITORY [--not PATH ...] WORD ...
+  WORD:PATH,PATH also names the commits that changed it there; "some+words" only counts the lines with this piece of text today
 
 It prints the first line of each commit message, so its answer is for the writer and not for a page."""
 import collections, os, subprocess, sys
@@ -12,6 +13,9 @@ run = lambda *x: subprocess.run(x, stdout=subprocess.PIPE, env=dict(os.environ, 
 git = lambda *x: run("git", "-C", repo, *x)
 line = git("rev-list", "--first-parent", "--reverse", "HEAD").split()
 for asked in a:
+    if "+" in asked:
+        lines = git("grep", "-I", "-i", "-c", "-F", "-e", asked.replace("+", " "), "HEAD").splitlines()
+        print("== lines with \"%s\" today: %d, for example in %s" % (asked.replace("+", " "), sum(int(l.rsplit(":", 1)[1]) for l in lines), ", ".join(l.split(":")[1] for l in lines[:6]))); continue
     word, _, paths = asked.partition(":")
     hits = [tuple(map(int, l.split())) for l in run(program, "-C", repo, *extra, "--proof-hits", "--", word).splitlines()]
     now, sums = 0, []

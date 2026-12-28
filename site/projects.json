@@ -2,6 +2,7 @@
   "about": [
     "The projects of the ready pages, in the order of the first page. site/make.mjs reads this file.",
     "on: false waits. looked_at: the day on which a finished page was read from top to bottom, above all for names of people; without it a page is made but never published.",
+    "every: \"month\" for a page that is made anew only on the first Monday of a month. least: words that never stood there so often at the same time are left out, and the page says so; without it every word stays.",
     "start: the words with which the page opens. words: more small pages with a picture of their own for links, one entry each.",
     "not: paths that are not counted. They are named on the page. Lists of people first (also .github: it names accounts), then translations and copies of other projects.",
     "The sentences stand in samples/NAME.tsv: words, tab, English, tab, Arabic. {n} is the highest number of the first word, {u} the same as '12 times'. A sentence says nothing that the numbers could prove wrong."
@@ -27,7 +28,10 @@
     },
     {
       "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": false, "looked_at": null,
-      "start": ["strncpy", "strscpy"], "not": ["CREDITS", "MAINTAINERS", ".mailmap"], "words": ["strlcpy", "lock_kernel", "ia64", "kzalloc", "penguin"]
+      "every": "month",
+      "start": ["strncpy", "strscpy"],
+      "not": ["CREDITS", "MAINTAINERS", ".mailmap", "Documentation/process/kernel-enforcement-statement.rst", "Documentation/usb/CREDITS", "Documentation/isdn/CREDITS", "Documentation/isdn/credits.rst", "Documentation/dvb/contributors.txt", "Documentation/media/dvb-drivers/contributors.rst", "Documentation/driver-api/media/drivers/contributors.rst", "Documentation/video4linux/bttv/CONTRIBUTORS", "Documentation/video4linux/bttv/THANKS", "Documentation/filesystems/cifs/AUTHORS", "Documentation/admin-guide/cifs/authors.rst", "Documentation/fb/cyblafb/credits", "fs/cifs/AUTHORS", "tools/perf/CREDITS", "tools/usb/usbip/AUTHORS", "Documentation/translations", "Documentation/ja_JP", "Documentation/ko_KR", "Documentation/zh_CN", "firmware", "lib/zstd", "scripts/dtc", "rust/alloc", "rust/proc-macro2", "rust/quote", "rust/syn", "rust/zerocopy", "rust/zerocopy-derive"],
+      "words": ["printk", "x86_64 arm64 riscv", "kmalloc", "ext4 btrfs", "epoll io_uring", "init_timer timer_setup", "blacklist denylist", "semaphore mutex", "devfs", "reiserfs", "CONFIG_EXPERIMENTAL", "SPDX", "sched_ext", "jiffies", "XXX", "coffee"]
     },
     {
       "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": false, "looked_at": null,

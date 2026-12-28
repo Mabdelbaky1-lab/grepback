@@ -895,7 +895,8 @@ fn news(l: &List, dates: &[i64], a: &Args, p: &Progress, paint: &Paint, out: &mu
     if (since as usize) < l.steps() {
         let last = l.steps() as u32 - 1;
         let old = since.saturating_sub(1);
-        match (story::files_at(l, &[last], &mut people, p)?, story::files_at(l, &[old], &mut people, p)?) {
+        let mut files = |step| story::files_at(l, &[step], &[], &mut people, p);
+        match (files(last)?.map(|x| x.0), files(old)?.map(|x| x.0)) {
             (Some(now), Some(before)) => {
                 new.iter_mut().for_each(|n| n.files = now.get(n.word.as_bytes()).copied().unwrap_or(0));
                 gone.iter_mut().for_each(|n| n.files = before.get(n.word.as_bytes()).copied().unwrap_or(0));

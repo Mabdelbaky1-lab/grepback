@@ -198,8 +198,8 @@ mod tests {
             all.join(" ")
         };
         assert_eq!(of("by <sexample@site.example>, x"), "sexample site.example");
-        assert_eq!(of("a.b+c@x.y.org;d@z.net"), "a.b+c x.y.org d z.net");
-        for no in ["@media", "react@18.2.0", "a @b.com", "git@host:x", "@", "x@", "y@example.", ""] {
+        assert_eq!(of("a.b+c@x.y.example;d@z.example"), "a.b+c x.y.example d z.example");
+        for no in ["@media", "react@18.2.0", "a @b.example", "git@host:x", "@", "x@", "y@example.", ""] {
             assert_eq!(of(no), "", "{no}");
         }
     }

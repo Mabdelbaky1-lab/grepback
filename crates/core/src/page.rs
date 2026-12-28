@@ -122,7 +122,12 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
     looks.push(last);
     looks.sort_unstable();
     looks.dedup();
-    let files = story::files_at(l, &looks, &mut people, p)?;
+    // The page says what went since each of the newest versions, so they are read in any case.
+    let versions = version::best(&tags);
+    let newest = &versions[versions.len().saturating_sub(VERSIONS)..];
+    let mut wanted: Vec<u32> = newest.iter().map(|v| v.step).filter(|s| *s < last).collect();
+    wanted.push(last);
+    let (files, read) = story::files_at(l, &wanted, &looks, &mut people, p)?.map_or((None, 0), |x| (Some(x.0), x.1));
     // Words that stood as a password somewhere. A common word that somebody once took as a password stays.
     p.start("looking for passwords", 1);
     for w in l.secret_words(p)? {
@@ -190,8 +195,9 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
         !whole || all.iter().any(|b| !main.contains(&b.1))
     };
     let steps = step_blocks(l, &dates, (!o.public).then_some(&people), p)?;
-    let versions = version::best(&tags);
-    let newest = if parts { &versions[versions.len().saturating_sub(VERSIONS)..] } else { &[] };
+    // Of a version that nobody has read the page does not say what went since then.
+    let known = if read == wanted.len() { newest.len() } else { read.saturating_sub(1) };
+    let newest = if parts { &versions[versions.len() - known.min(newest.len())..] } else { &[] };
     let block = if parts { PART_BLOCK } else { BLOCK };
     let all = all_words(s, files.as_ref(), &people, o.least, newest, p)?;
     let room = o.most.saturating_sub(steps.iter().map(Vec::len).sum());
