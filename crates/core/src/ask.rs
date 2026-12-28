@@ -295,7 +295,7 @@ impl List {
     }
     /// Any piece of text, counted through the stored differences like the words, but only this one.
     fn text(&self, needle: &Needle, p: &Progress) -> Result<Hits, Error> {
-        let walked = walk(&self.repo, &self.line()?, self.skip, &self.only, p)?;
+        let walked = walk(&self.repo, &self.line()?, self.skip, self.area(), p)?;
         let task = Task { needle: Some(needle), ..Task::new(self.skip) };
         let (c, _) = count_stays(self.repo.store()?, walked, &HashMap::new(), task, p)?;
         Ok(c.needle())
@@ -307,7 +307,7 @@ impl List {
         line.map_or(Ok(vec![]), |line| self.commits_of(&line, needle, p))
     }
     pub(crate) fn commits_of(&self, line: &Line, needle: &Needle, p: &Progress) -> Result<Vec<(Step, i64)>, Error> {
-        let mut walked = walk(&self.repo, line, self.skip, &self.only, p)?;
+        let mut walked = walk(&self.repo, line, self.skip, self.area(), p)?;
         // Files that the main line leaves out are left out here, too.
         let out = self.left().into_iter().filter(|l| by_content(l.reason)).map(|l| l.path).collect();
         walked.without(&out);
@@ -494,7 +494,7 @@ impl List {
             hits: Vec<usize>,
         }
         let line = Line { steps: vec![], trees: vec![(old, new)], cut: false };
-        let mut w = walk(&self.repo, &line, self.skip, &self.only, &Progress::new(1))?;
+        let mut w = walk(&self.repo, &line, self.skip, self.area(), &Progress::new(1))?;
         w.without(out);
         let mut r = self.repo.reader(1 << 24)?;
         let mut files: BTreeMap<&str, [Side; 2]> = BTreeMap::new();
@@ -666,7 +666,7 @@ impl List {
     /// How often a text stands in one state of the project.
     pub fn count_in(&self, tree: Oid, needle: &Needle, p: &Progress) -> Result<i64, Error> {
         let line = Line { steps: vec![], trees: vec![(None, tree)], cut: false };
-        let walked = walk(&self.repo, &line, self.skip, &self.only, p)?;
+        let walked = walk(&self.repo, &line, self.skip, self.area(), p)?;
         let task = Task { needle: Some(needle), ..Task::new(self.skip) };
         Ok(count(self.repo.store()?, walked, task, p)?.needle().iter().map(|h| h.1).sum())
     }

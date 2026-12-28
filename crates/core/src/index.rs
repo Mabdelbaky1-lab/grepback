@@ -39,6 +39,7 @@ pub struct About {
     pub kind: OidKind,
     pub skip: Skip,
     pub only: Vec<String>,
+    pub not: Vec<String>,
     /// Older steps exist, but not on this computer.
     pub cut: bool,
 }
@@ -163,6 +164,9 @@ impl<'p> Writer<'p> {
             self.file.write_all(part).map_err(io(self.path))?;
             self.at += part.len() as u64;
         }
+        // At the end, so that a list from before there was `--not` is still right.
+        pack::number(&mut t, about.not.len() as u64);
+        about.not.iter().for_each(|o| pack::text(&mut t, o.as_bytes()));
         let sum = crc32(&t);
         self.file.write_all(&t).map_err(io(self.path))?;
         let mut last = vec![];
@@ -388,6 +392,9 @@ impl Segment {
             t.done("table")?;
             parts.push((at, len, le(sum)));
         }
+        let not = if t.is_empty() { 0 } else { t.number().min(10_000) };
+        let not = (0..not).map(|_| t.string()).collect();
+        t.done("table")?;
         let part = |k: usize| -> Result<Vec<u8>, Error> {
             let b = read(parts[k].0, parts[k].1)?;
             if crc32(&b) == parts[k].2 {
@@ -426,7 +433,7 @@ impl Segment {
             t.done("files that were left out")?;
             left.push(Left { path, reason, hits });
         }
-        let about = About { kind, skip: Skip(skip), only, cut: cut == 1 };
+        let about = About { kind, skip: Skip(skip), only, not, cut: cut == 1 };
         Ok(Segment { path: path.to_path_buf(), file, about, words, left, size, count, steps, blocks })
     }
     pub fn steps(&self) -> usize {

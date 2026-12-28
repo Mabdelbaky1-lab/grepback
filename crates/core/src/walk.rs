@@ -167,6 +167,19 @@ pub fn bytes_of(name: &str) -> Vec<u8> {
     out
 }
 
+/// Which part of the project is counted: only what lies below `only` (empty: everything), and nothing below `not`.
+/// What lies below `not` is named with the reason [`Reason::Asked`].
+#[derive(Clone, Copy, Default)]
+pub struct Area<'a> {
+    pub only: &'a [String],
+    pub not: &'a [String],
+}
+impl<'a> Area<'a> {
+    pub fn only(only: &'a [String]) -> Area<'a> {
+        Area { only, not: &[] }
+    }
+}
+
 /// The paths that are asked for. Every question is answered by looking up names, however many there are.
 struct Only {
     paths: HashSet<Vec<u8>>,
@@ -192,17 +205,18 @@ impl Only {
 }
 
 /// Compares the folders of neighbouring steps. Folders with the same name (hash) are the same and are not opened.
-pub fn walk(repo: &Repo, line: &Line, skip: Skip, only: &[String], p: &Progress) -> Result<Walked, Error> {
+pub fn walk(repo: &Repo, line: &Line, skip: Skip, area: Area, p: &Progress) -> Result<Walked, Error> {
     // Neighbours share most folders, so each thread gets a long piece of the line.
     let together = (line.trees.len() / (8 * p.threads)).clamp(32, 4096);
     let parts = line.trees.len().div_ceil(together);
     p.start("reading the changes", parts);
-    let only = Only::new(only);
+    let (only, not) = (Only::new(area.only), Only::new(area.not));
     let results = each(p, parts, |todo| {
         let mut w = Walker {
             r: repo.reader(48 << 20)?,
             skip,
             only: only.as_ref(),
+            not: not.as_ref(),
             items: 0,
             step: 0,
             path: vec![],
@@ -253,6 +267,7 @@ struct Walker<'a> {
     r: Reader<'a>,
     skip: Skip,
     only: Option<&'a Only>,
+    not: Option<&'a Only>,
     step: u32,
     path: Vec<u8>,
     events: Vec<Event>,
@@ -310,7 +325,7 @@ impl Walker<'_> {
         if folders != [None, None] {
             self.path.push(b'/');
             if self.wanted() {
-                let out = if quiet { None } else { self.skip.folder(name) };
+                let out = if quiet { None } else { self.asked().or(self.skip.folder(name)) };
                 if let Some(reason) = out {
                     // One line for the whole folder. Its files are only counted.
                     let mut files = 0;
@@ -328,7 +343,7 @@ impl Walker<'_> {
         }
         let files = [old, new].map(|i| i.filter(|i| i.is_file()).map(|i| i.id));
         if files[0] != files[1] && self.wanted() {
-            if let Some(reason) = self.skip.file(name) {
+            if let Some(reason) = self.asked().or(self.skip.file(name)) {
                 self.leave(reason, files[1].is_some() as i32 - files[0].is_some() as i32);
             } else {
                 let path = self.number();
@@ -350,6 +365,11 @@ impl Walker<'_> {
     }
     fn wanted(&self) -> bool {
         self.only.is_none_or(|o| o.has(&self.path))
+    }
+    /// Did somebody name this path, to leave it out? The folders above it were looked at before.
+    fn asked(&self) -> Option<Reason> {
+        let path = self.path.strip_suffix(b"/").unwrap_or(&self.path);
+        self.not.is_some_and(|n| n.paths.contains(path)).then_some(Reason::Asked)
     }
     fn leave(&mut self, reason: Reason, now: i32) {
         let path = name_of(&self.path);

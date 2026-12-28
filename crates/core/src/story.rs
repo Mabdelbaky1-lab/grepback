@@ -7,7 +7,7 @@ use crate::index::{Entry, Segment};
 use crate::list::List;
 use crate::people::People;
 use crate::skip::{Reason, Skip, HEAD};
-use crate::walk::{all_commits, walk, Line, Step};
+use crate::walk::{all_commits, walk, Area, Line, Step};
 use crate::words::{self, Needle};
 use crate::{each, secret, Error, Progress};
 use grepback_git::{Oid, Place};
@@ -72,7 +72,7 @@ pub fn files_of(l: &List, steps: &[u32], people: &mut People) -> Result<Option<H
     for &step in steps {
         let tree = l.repo.commit(&mut r, &l.id(step as usize))?.tree;
         let line = Line { steps: vec![], trees: vec![(None, tree)], cut: false };
-        let mut w = walk(&l.repo, &line, l.skip, &l.only, &Progress::new(1))?;
+        let mut w = walk(&l.repo, &line, l.skip, l.area(), &Progress::new(1))?;
         w.without(&l.out_at(step));
         let mut now = vec![0u32; best.len()];
         for e in w.events.iter().filter(|e| by_hand(&w.paths[e.path as usize])) {
@@ -379,7 +379,7 @@ fn last_lines(l: &List, step: u32, wanted: &HashMap<&[u8], &Fall>) -> Result<Vec
     let mut r = l.repo.reader(1 << 24)?;
     let mut tree = |s: u32| -> Result<Oid, Error> { Ok(l.repo.commit(&mut r, &l.id(s as usize))?.tree) };
     let trees = vec![(Some(tree(step - 1)?), tree(step)?)];
-    let mut w = walk(&l.repo, &Line { steps: vec![], trees, cut: false }, l.skip, &l.only, &Progress::new(1))?;
+    let mut w = walk(&l.repo, &Line { steps: vec![], trees, cut: false }, l.skip, l.area(), &Progress::new(1))?;
     w.without(&l.out_at(step));
     let mut went: Vec<_> = w.events.iter().filter(|e| e.n < 0).collect();
     // Real code first, then the shorter path.
@@ -510,11 +510,11 @@ impl List {
         let mut r = self.repo.reader(1 << 24)?;
         let one = Progress::new(1);
         let out = self.out_at(step);
-        let counted = walk(&self.repo, &line, self.skip, &self.only, &one)?;
+        let counted = walk(&self.repo, &line, self.skip, self.area(), &one)?;
         let by_name: HashSet<&str> = counted.events.iter().map(|e| counted.paths[e.path as usize].as_str()).collect();
         // The same state with every file in it, except those that are not on this computer.
         let every = Skip(0).also(Reason::Missing);
-        let all = walk(&self.repo, &line, every, &self.only, &one)?;
+        let all = walk(&self.repo, &line, every, Area::only(&self.only), &one)?;
         let mut size = 0;
         for e in &all.events {
             let path = &all.paths[e.path as usize];
@@ -565,7 +565,7 @@ impl List {
         if out.is_empty() {
             return Ok(counted);
         }
-        let w = walk(&self.repo, &self.state(last)?, self.skip, &out, &Progress::new(1))?;
+        let w = walk(&self.repo, &self.state(last)?, self.skip, Area::only(&out), &Progress::new(1))?;
         let mut r = self.repo.reader(1 << 24)?;
         let mut n = counted;
         for e in &w.events {
@@ -601,7 +601,7 @@ impl List {
             paths.sort();
             paths.dedup();
             let every = Skip(0).also(Reason::Missing);
-            let walked = walk(&self.repo, &self.line()?, every, &paths, p)?;
+            let walked = walk(&self.repo, &self.line()?, every, Area::only(&paths), p)?;
             e.outside_searched = walked.left.is_empty() && walked.events.len() <= MOST_VERSIONS;
             if walked.events.len() <= MOST_VERSIONS {
                 let task = Task { needle: Some(needle), ..Task::new(every.also(Reason::Binary)) };
@@ -621,7 +621,7 @@ impl List {
     }
     /// Words that stood as a password or a key in any line of any version that is counted.
     pub fn secret_words(&self, p: &Progress) -> Result<HashSet<Vec<u8>>, Error> {
-        let walked = walk(&self.repo, &self.line()?, self.skip, &self.only, p)?;
+        let walked = walk(&self.repo, &self.line()?, self.skip, self.area(), p)?;
         let c = count(self.repo.store()?, walked, Task { secrets: true, ..Task::new(self.skip) }, p)?;
         Ok(c.parts.into_iter().flat_map(|x| x.secrets).collect())
     }
