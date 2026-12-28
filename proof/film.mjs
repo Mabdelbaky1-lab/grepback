@@ -3,7 +3,7 @@
 // The page is used with real keys and a real pointer, and shown as fast as it is: nothing is cut out or made faster.
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { pathToFileURL } from 'node:url';
 const [, , file, out, chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'] = process.argv;
-const W = 960, H = 600, BAR = 74, SAY = {
+const W = 960, H = 680, BAR = 70, TOP = 326, SAY = {
   en: ['Type any word.', 'Its whole life: 15 years, up to 526 times.', 'Then one change took out all of them.', 'Why? The message, and the last lines.', 'See the life of any word in your project'],
   ar: ['اكتب أي كلمة.', 'حياتها كلها: 15 سنة، حتى 526 مرة.', 'ثم أزالها تغيير واحد كلها.', 'لماذا؟ الرسالة وآخر الأسطر.', 'شاهد حياة أي كلمة في مشروعك'] };
 const sleep = t => new Promise(r => setTimeout(r, t)), prof = path.resolve(out, 'profile');
@@ -27,6 +27,9 @@ for (const lang of ['en', 'ar']) {
   for (let k = 0; k < 100 && !await js("document.documentElement.dataset.ready==='2'"); k++) await sleep(50);
   // The line below the picture belongs to the film, not to the page.
   await js(`(()=>{const e=document.createElement('div');e.id='film';e.style.cssText='position:fixed;z-index:99;inset:auto 0 0 0;height:${BAR}px;display:flex;align-items:center;justify-content:center;background:#2b1c47;color:#f7e9b9;font-size:27px;font-weight:700';document.body.append(e);document.body.style.paddingBottom='${BAR}px'})()`);
+  // The whole shape has to fit above that line, so the layers are a little flatter than on a normal screen,
+  // and they do not move when the sentence beside the word gets longer.
+  await js(`(()=>{const e=document.createElement('style');e.textContent='.stage{grid-template-rows:'+(${TOP}-document.getElementById('stage').getBoundingClientRect().top)+'px auto!important}.ground{height:${H - BAR - TOP}px!important;min-height:0!important}';document.head.append(e);dispatchEvent(new Event('resize'))})()`);
   const line = k => js(`document.getElementById('film').textContent=${JSON.stringify(say[k])}`);
   const press = async t => { await c('Input.dispatchKeyEvent', { type: 'keyDown', text: t, key: t, unmodifiedText: t }); await c('Input.dispatchKeyEvent', { type: 'keyUp', key: t }) };
   const start = async () => { film = []; await c('Page.startScreencast', { format: 'png', everyNthFrame: 1 }) };
@@ -38,7 +41,9 @@ for (const lang of ['en', 'ar']) {
   // The pointer goes up along the shape, to the day on which it ends.
   const at = await js("(()=>{const g=document.querySelector('.catch').getBoundingClientRect(),o=[...document.querySelectorAll('.ground svg path')].map(p=>p.getBoundingClientRect()).filter(r=>r.width>40).sort((a,b)=>b.height-a.height)[0];return{x:o.x+o.width/2,top:o.y,low:Math.min(o.bottom,g.bottom)}})()");
   await until(5.6); const low = Math.min(at.low, H - BAR - 30);
-  for (let k = 0; k <= 16; k++) { await until(5.6 + k * .1); await c('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: low + (at.top + 1 - low) * k / 16 }) }
+  for (let k = 0; k <= 16; k++) { await until(5.6 + k * .1); await c('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: low + (at.top - 3 - low) * k / 16 }) }
+  // A click takes the nearest change of this word.
+  for (const type of ['mousePressed', 'mouseReleased']) await c('Input.dispatchMouseEvent', { type, x: at.x, y: at.top, button: 'left', clickCount: 1 });
   await line(2); await until(10);
   await c('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 }); await line(3);
   const far = await js("(()=>{const r=document.getElementById('last').getBoundingClientRect();return Math.max(0,r.top+scrollY-20)})()");

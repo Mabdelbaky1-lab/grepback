@@ -71,7 +71,7 @@ git push -q origin main; git fetch -q""", (os.makedirs(os.path.join(lab, "app"))
             if c in ran: continue
             ran.add(c)
             if c in not_here: print("       %s: not run, %s" % (c, not_here[c])); continue
-            if c.startswith("./"): ok(c, *sh(c, root)); continue
+            if c.startswith("./"): ok(c, *sh(c, root, more={"HOME": os.environ["HOME"], "GIT_CONFIG_GLOBAL": "/dev/null"})); continue
             if c.startswith("chmod"): continue
             if c.startswith("cargo"):
                 done, said = sh(c, lab, more={"HOME": os.environ["HOME"], "CARGO_NET_GIT_FETCH_WITH_CLI": "true", "CARGO_INSTALL_ROOT": lab + "/got", "CARGO_TARGET_DIR": lab + "/build",
@@ -88,7 +88,7 @@ git push -q origin main; git fetch -q""", (os.makedirs(os.path.join(lab, "app"))
                 subprocess.run(["tar", "-czf", os.path.join(lab, name), "-C", os.path.join(lab, "bin"), "grepback"], check=True)
                 near = 'wget() { shift; for x in "$@"; do case "$x" in */SHA256SUMS) (cd "%s"; shasum -a 256 *.tar.gz) > SHA256SUMS;; *) cp "%s/${x##*/}" .;; esac; done; }; command -v sha256sum > /dev/null || sha256sum() { shasum -a 256 "$@"; }\n' % (lab, lab)
                 ok(f + ": the script for GitLab", *sh("set -e\n" + near + "\n".join(lines), w, more={"CI_MERGE_REQUEST_DIFF_BASE_SHA": "v2.1"}))
-                ok(f + ": the script for GitLab stops a wrong program", sh("set -e\n" + near.replace("cp ", "echo x > ${x##*/}; : ") + "\n".join(lines), w, more={"CI_MERGE_REQUEST_DIFF_BASE_SHA": "v2.1"})[0] is False)
+                ok(f + ": the script for GitLab stops a wrong program", *(lambda r: (r[0] and "FAILED" in r[1], r[1]))(sh("set -e\n" + near.replace("cp ", "echo x > ${x##*/}; : ") + "\n".join(lines), w, 1, {"CI_MERGE_REQUEST_DIFF_BASE_SHA": "v2.1"})))
             elif b.startswith("#!/bin/sh"):
                 hook = os.path.join(app, ".git/hooks/pre-push"); open(hook, "w").write(b)
                 ok("chmod +x .git/hooks/pre-push", *sh("chmod +x .git/hooks/pre-push && git push -q origin main", app))
