@@ -16,8 +16,9 @@ pub struct People {
     /// How these people may be called in a file: parts of their names and of their addresses, `smuster` for Sara Muster,
     /// all in small letters. Most of these words are ordinary ones, too (`mark`), see [`People::is_account`].
     accounts: HashSet<String>,
-    /// Whole accounts of authors: what stands before the `@`.
+    /// Whole accounts: what stands before the `@`. And of these the ones that are made of the name.
     own: HashSet<String>,
+    made: HashSet<String>,
     /// So many changes were looked through, those of side branches with them.
     pub changes: usize,
     /// Words that stood as a password or a key in a line that was read, see [`crate::secret::words_of`].
@@ -39,7 +40,11 @@ impl People {
         while let Some(id) = todo.pop() {
             let c = repo.commit(&mut r, &id)?;
             names.insert(c.author_for_local_eyes().to_string());
-            accounts.insert((c.author_for_local_eyes().to_string(), c.account_for_local_eyes().to_string()));
+            for who in c.people_for_local_eyes() {
+                if !accounts.contains(who) {
+                    accounts.insert(who.clone());
+                }
+            }
             todo.extend(c.parents.iter().filter(|q| seen.insert(**q)));
         }
         let mut p = People::from(names);
@@ -54,15 +59,15 @@ impl People {
         Ok(p)
     }
     /// Such an account can stand anywhere, as in the name of a folder that an example shows. When the word is rare, too, it
-    /// is hardly an ordinary one.
+    /// is hardly an ordinary one, and `smuster` of Sara Muster never is.
     pub fn is_rare_account(&self, w: &str, files: u32) -> bool {
-        files < 4 && w.len() > 4 && self.own.contains(&words::bare(w))
+        let small = || words::bare(w);
+        w.len() > 4 && (files < 20 && self.own.contains(&small()) || self.made.contains(&small()))
     }
-    /// `smuster@...` of Sara Muster is no word that code would use, so it needs no other sign.
     fn made_of_a_name(&mut self, name: &str, account: &str) {
         let words: Vec<String> = name.split(|c: char| !letter(c)).filter(|w| !w.is_empty()).map(words::bare).collect();
         if account.len() > 4 && both(&words).contains(&words::bare(account)) {
-            self.parts.insert(account.to_string());
+            self.made.insert(words::bare(account));
         }
     }
     fn account(&mut self, w: &str) {
@@ -88,6 +93,7 @@ impl People {
             bare: HashSet::new(),
             accounts: HashSet::new(),
             own: HashSet::new(),
+            made: HashSet::new(),
             changes: 0,
             hidden: HashSet::new(),
         };
@@ -301,8 +307,15 @@ fn site(rest: &[u8], give: &mut impl FnMut(&[u8], bool)) {
     let mut parts = rest[..end.min(400)].split(|b| *b == b'/');
     let host = parts.next().unwrap_or(b"");
     give(host, true);
-    const HOSTS: [&[u8]; 6] =
-        [b"github.com", b"www.github.com", b"gitlab.com", b"twitter.com", b"www.twitter.com", b"x.com"];
+    const HOSTS: [&[u8]; 7] = [
+        b"github.com",
+        b"www.github.com",
+        b"gitlab.com",
+        b"bitbucket.org",
+        b"twitter.com",
+        b"www.twitter.com",
+        b"x.com",
+    ];
     let mut account = HOSTS.contains(&host);
     for part in parts {
         if account || part.starts_with(b"~") {
@@ -351,8 +364,8 @@ mod tests {
         p.made_of_a_name("Sara Muster", "sara");
         p.made_of_a_name("Sara T. Muster", "smuster");
         p.own.insert("bird42".into());
-        assert!(p.is_rare_account("Bird42", 3) && !p.is_rare_account("bird42", 4) && !p.is_rare_account("bird43", 1));
-        assert!(p.parts.contains("smuster") && !p.parts.contains("sara"));
+        assert!(p.is_rare_account("Bird42", 19) && !p.is_rare_account("bird42", 20) && !p.is_rare_account("bird43", 1));
+        assert!(p.is_rare_account("SMuster", 900) && !p.is_rare_account("sara", 900));
         for (w, n, sure, at, yes) in [
             ("muster", 26, 9, 0, true),
             ("muster", 26, 0, 0, false),

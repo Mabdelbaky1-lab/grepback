@@ -51,7 +51,8 @@ function life(w){if(cache.has(w))return cache.get(w);const x=B.word(w);if(x===un
 const countAt=(L,i)=>{let a=0,b=L.s.length;while(a<b){const m=(a+b)>>1;L.s[m][0]<=i?a=m+1:b=m}return a?L.s[a-1][1]:0};
 /* words that stand only in data and tests, parts of names of people, numbers: answered when typed, never proposed */
 const quiet=w=>life(w).files===0;
-function begins(x,max){const k=x.toLowerCase();return B.near(x).filter(w=>!quiet(w)||w.toLowerCase()===k).map(w=>[w,life(w).top]).sort((p,r)=>(r[0].startsWith(x)-p[0].startsWith(x))*1e9+r[1]-p[1]).slice(0,max).map(x=>x[0])}
+/* typed: what somebody typed as a whole. Its other spellings are shown in any case, but not those of its beginning, which can be a name */
+function begins(x,max,typed=true){const k=x.toLowerCase();return B.near(x).filter(w=>!quiet(w)||typed&&w.toLowerCase()===k).map(w=>[w,life(w).top]).sort((p,r)=>(r[0].startsWith(x)-p[0].startsWith(x))*1e9+r[1]-p[1]).slice(0,max).map(x=>x[0])}
 
 /* ---- colours from the style sheet ---- */
 const css=n=>getComputedStyle(H).getPropertyValue('--'+n).trim();
@@ -242,7 +243,7 @@ function story(V){side.textContent='';const main=el('p',{cls:'story',id:'story'}
   else if(v.part){main.append(...t('s.part',{w:w_(v.L.w)}))}
   else if(!v.L)never(x,main,side)
   else{main.append(...sentence(v.L));const m=still(v.L,w_(v.L.w));if(m.length)side.append(el('p',{},...m.slice(1)))}
-  let al=[];for(let k=x.length;x&&!al.length&&(k===x.length||k>=3&&!v.L);k--)al=begins(x.slice(0,k),v.L&&!v.part?400:9).filter(y=>!v.L||v.part||y.toLowerCase()===x.toLowerCase()).filter(y=>y!==x&&!(v.part&&y===v.L.w)).slice(0,5);
+  let al=[];for(let k=x.length;x&&!al.length&&(k===x.length||k>=3&&!v.L);k--)al=begins(x.slice(0,k),v.L&&!v.part?400:9,k===x.length).filter(y=>!v.L||v.part||y.toLowerCase()===x.toLowerCase()).filter(y=>y!==x&&!(v.part&&y===v.L.w)).slice(0,5);
   if(v.part)al.unshift(v.L.w);
   if(al.length){const r=el('div',{cls:'also'},T.also,...al.slice(0,G.narrow?4:5).map(y=>el('button',{cls:'quiet',type:'button',dir:'auto',on:{click:()=>set(0,y,true)}},y)));side.append(r)}
  }else{const L=V.map(v=>v.L);

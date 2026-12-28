@@ -166,4 +166,4 @@ t.change,Change,التغيير,"list, column of a public page, which shows no me
 facts.all,{n} on the main line ({all} in all),{n} على الخط الرئيسي ({all} إجمالًا),"page and first page, in the place of the number of changes: only the main line is drawn, and side branches have more"
 o.keys,words that stood as a password,كلمات وردت بوصفها كلمات مرور,what was not looked at: words with letters and digits that stood as a password somewhere are not in the page
 g.most,At most {u}.,الذروة: {u}.,story below a small shape: the place of {most} in a sentence of samples/NAME.tsv
-g.now,"Now {u}, the most so far.",والآن {u}، وهو أعلى عدد حتى اليوم.,"the same, when the highest number is that of the newest change"
+g.now,"Now {u}, the most so far.",وترد الآن {u}، وهو أعلى عدد حتى اليوم.,"the same, when the highest number is that of the newest change"

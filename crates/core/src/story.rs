@@ -164,7 +164,7 @@ pub fn files_at(
     let some = some.map(|(k, n)| (String::from_utf8_lossy(numbers.get(k as u32)).into_owned(), n));
     let accounts: Vec<String> = some.filter(|(w, n)| people.is_account(w, n[0], n[1], n[2])).map(|x| x.0).collect();
     people.parts.extend(accounts);
-    let rare = best.iter().enumerate().filter(|x| (1..4).contains(x.1));
+    let rare = best.iter().enumerate().filter(|x| *x.1 > 0);
     let rare = rare.map(|(k, n)| (String::from_utf8_lossy(numbers.get(k as u32)).into_owned(), *n));
     let rare: Vec<String> = rare.filter(|(w, n)| people.is_rare_account(w, *n)).map(|x| x.0).collect();
     people.parts.extend(rare);

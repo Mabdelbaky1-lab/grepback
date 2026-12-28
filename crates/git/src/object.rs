@@ -23,7 +23,7 @@ impl Kind {
     }
 }
 
-/// A change. The names of people stay in `raw_author` and `raw_account`, and nobody reads them by accident.
+/// A change. The names of people stay in `raw_author` and `raw_people`, and nobody reads them by accident.
 #[derive(Clone, Debug, Default)]
 pub struct Commit {
     pub tree: Oid,
@@ -36,7 +36,7 @@ pub struct Commit {
     pub title: String,
     pub message: String,
     raw_author: String,
-    raw_account: String,
+    raw_people: Vec<(String, String)>,
 }
 impl Commit {
     pub fn parse(data: &[u8], kind: OidKind) -> Result<Commit> {
@@ -65,11 +65,12 @@ impl Commit {
                     dates.0 = seconds(value);
                     let end = value.iter().position(|&b| b == b'<').unwrap_or(value.len());
                     c.raw_author = text(&value[..end], false).trim().to_string();
-                    let mail = value.get(end + 1..).unwrap_or(&[]);
-                    let name = mail.iter().position(|&b| b == b'@').unwrap_or(0);
-                    c.raw_account = text(&mail[..name], false);
+                    c.raw_people.push(person(value));
                 }
-                b"committer" => dates.1 = seconds(value),
+                b"committer" => {
+                    dates.1 = seconds(value);
+                    c.raw_people.push(person(value));
+                }
                 b"encoding" => {
                     latin = value.eq_ignore_ascii_case(b"iso-8859-1") || value.eq_ignore_ascii_case(b"latin1")
                 }
@@ -89,10 +90,18 @@ impl Commit {
     pub fn author_for_local_eyes(&self) -> &str {
         &self.raw_author
     }
-    /// What stands before the `@` in the address of the author. Only to know which words not to show.
-    pub fn account_for_local_eyes(&self) -> &str {
-        &self.raw_account
+    /// Who wrote the change and who brought it in: the name, and what stands before the `@` in the address. Only to know
+    /// which words not to show.
+    pub fn people_for_local_eyes(&self) -> &[(String, String)] {
+        &self.raw_people
     }
+}
+/// `Name <account@site.example> 1700000000 +0300`: the name and the account.
+fn person(line: &[u8]) -> (String, String) {
+    let end = line.iter().position(|&b| b == b'<').unwrap_or(line.len());
+    let mail = line.get(end + 1..).unwrap_or(&[]);
+    let at = mail.iter().position(|&b| b == b'@').unwrap_or(0);
+    (text(&line[..end], false).trim().to_string(), text(&mail[..at], false))
 }
 fn text(b: &[u8], latin: bool) -> String {
     match std::str::from_utf8(b) {
