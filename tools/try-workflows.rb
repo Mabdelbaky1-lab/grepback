@@ -151,7 +151,7 @@ def action(uses, with, dir, where)
   store = "#{PLACE}/artifacts"
   case uses.split("@")[0]
   when "actions/checkout"
-    system("git", "clone", "-q", "--depth", with.fetch("fetch-depth", 1).to_s, "file://#{ROOT}", "#{PLACE}/new") or return false
+    system("git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", with.fetch("fetch-depth", 1).to_s, "file://#{ROOT}", "#{PLACE}/new") or return false
     FileUtils.cp_r("#{PLACE}/new/.", dir); FileUtils.rm_rf("#{PLACE}/new"); FileUtils.ln_s("#{PLACE}/target", "#{dir}/target") unless File.exist?("#{dir}/target"); true
   when "actions/upload-artifact"
     files = Dir.glob(with["path"], base: dir).map { |f| "#{dir}/#{f}" }; files = Dir.children(files[0]).map { |f| "#{files[0]}/#{f}" }.reject { |f| File.basename(f).start_with?(".") } if files.size == 1 && File.directory?(files[0])
