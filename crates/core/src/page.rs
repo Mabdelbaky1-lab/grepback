@@ -85,6 +85,8 @@ struct Page {
     whole: bool,
     last: Vec<Last>,
     min_peak: usize,
+    /// All changes, those of side branches with them.
+    changes: usize,
     /// Nothing was ever merged, but there are branches or versions beside the main line. The page did not look at them, so
     /// it may not say "never". (Where something was merged, it does not say it anyway.)
     unmerged: bool,
@@ -155,7 +157,14 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
         }]
     };
     let known = |t: &&Tale| t.words.iter().all(|w| fine(w) && s.find(w.as_bytes()).is_ok_and(|x| x.is_some()));
-    let tales = if o.tales.is_empty() { &t.tales } else { &o.tales }.iter().filter(known).cloned().collect();
+    let tales: Vec<Tale> = if o.tales.is_empty() { &t.tales } else { &o.tales }.iter().filter(known).cloned().collect();
+
+    // Somebody chose these words, so they are no names, although an author may be called Rust.
+    if o.public {
+        o.start.iter().chain(o.tales.iter().flat_map(|t| &t.words)).for_each(|w| {
+            people.parts.remove(w);
+        });
+    }
 
     // Words that are gone from the files that are counted, but not from the others.
     let gone: HashSet<Vec<u8>> = story::all_lives(s, p, |e, _| {
@@ -215,7 +224,8 @@ fn gather(l: &List, o: &Options, p: &Progress, parts: bool) -> Result<Page, Erro
         }
         let words = Words::of(all, made.blocks, min_peak, newest.len());
         let last = t.last;
-        return Ok(Page { words, steps, versions, start, tales, still, whole, last, min_peak, unmerged });
+        let changes = people.changes;
+        return Ok(Page { words, steps, versions, start, tales, still, whole, last, min_peak, changes, unmerged });
     }
 }
 
@@ -232,6 +242,10 @@ fn head(j: &mut Json, x: &Page, l: &List, o: &Options) {
         };
     }
     j.key("tip").text(&l.tip.hex(l.repo.kind)).key("steps").number(l.steps() as i64);
+    // The steps are those of the main line. Where something was merged there are more changes than steps.
+    if x.changes > l.steps() {
+        j.key("all_changes").number(x.changes as i64);
+    }
     j.key("from").text(&day::text(dates[0])).key("to").text(&day::text(dates[dates.len() - 1]));
     j.key("history_complete").yes(!l.cut());
     // Things that the page must say, because its numbers do not show them.

@@ -33,7 +33,7 @@ same("donwload", (d["peak"]["count"], short(d["left"])), (4, ("2021-08-10", "48b
 s = word("Serviços")
 same("Serviços: back three times", (s["times_gone"], s["now"]), (3, 2))
 same("http, https, pytest", [word(w)["now"] for w in ("http", "https", "pytest")], [58, 1383, 6])
-says("--new 2.2", ["--new", "2.2"], ": 22 changes.", "Here for the first time: 407 words", "Gone: 5 words")
+says("--new 2.2", ["--new", "2.2"], ": 22 changes.", "Here for the first time: 394 words", "Gone: 5 words")
 says("isdigit --at-most 7", ["isdigit", "--at-most", "7"], "MORE isdigit: 8 now, 7 allowed", code=1)
 says("isdigit --at-most 8", ["isdigit", "--at-most", "8"], "ok isdigit: 8 now, 8 allowed")
 says("zebra", ["zebra"], "zebra was never here.", "and on no branch, merged or not", "Not counted, but searched for this answer: 3 files", code=1)

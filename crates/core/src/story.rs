@@ -75,8 +75,9 @@ struct Read {
     texts: Vec<(Place, Vec<u32>)>,
     names: Vec<String>,
     hidden: HashSet<Vec<u8>>,
-    /// Of each word: how often it stands there, and how often of that in a mail address.
-    seen: Vec<[u32; 2]>,
+    /// Of each word: how often it stands there, how often of that where only a person or a site can stand, and how often
+    /// behind an `@`.
+    seen: Vec<[u32; 3]>,
     size: usize,
 }
 /// The same with all threads. First the states of `wanted`, the newest one first: a list of what went since a version is only
@@ -103,7 +104,7 @@ pub fn files_at(
     let mut numbers = Words::default();
     let mut texts: HashMap<Place, Vec<u32>> = HashMap::new();
     let mut best: Vec<u32> = vec![];
-    let mut seen: Vec<[u32; 2]> = vec![];
+    let mut seen: Vec<[u32; 3]> = vec![];
     let mut size = 0;
     for (n, step) in order.into_iter().enumerate() {
         let mut w = walk(&l.repo, &l.state(step)?, l.skip, l.area(), &Progress::new(1))?;
@@ -131,9 +132,9 @@ pub fn files_at(
         })?;
         for mine in found {
             let ours: Vec<u32> = (0..mine.words.len() as u32).map(|k| numbers.number(mine.words.get(k))).collect();
-            seen.resize(numbers.len(), [0; 2]);
+            seen.resize(numbers.len(), [0; 3]);
             for (n, k) in mine.seen.iter().zip(&ours) {
-                (0..2).for_each(|i| seen[*k as usize][i] += n[i]);
+                (0..3).for_each(|i| seen[*k as usize][i] += n[i]);
             }
             texts.extend(
                 mine.texts.into_iter().map(|(b, list)| (b, list.into_iter().map(|k| ours[k as usize]).collect())),
@@ -157,12 +158,16 @@ pub fn files_at(
             break;
         }
     }
-    // `sexample` of `sexample@site.example` is a person, too, although no author writes the own name like that. A word that
-    // stands in addresses at least every second time is answered when somebody types it, and nothing brings it up.
-    // `example` is the place of all addresses that somebody made up.
-    let mail = seen.iter().enumerate().filter(|(_, n)| n[1] > 0 && 2 * n[1] >= n[0]);
-    let mail = mail.map(|(k, _)| String::from_utf8_lossy(numbers.get(k as u32)).into_owned());
-    people.parts.extend(mail.filter(|w| w != "example"));
+    // `sexample` of `sexample@site.example` is a person, too, although no author writes the own name like that. Such a word
+    // is answered when somebody types it, and nothing brings it up.
+    let some = seen.iter().enumerate().filter(|(_, n)| n[1] + n[2] > 0);
+    let some = some.map(|(k, n)| (String::from_utf8_lossy(numbers.get(k as u32)).into_owned(), n));
+    let accounts: Vec<String> = some.filter(|(w, n)| people.is_account(w, n[0], n[1], n[2])).map(|x| x.0).collect();
+    people.parts.extend(accounts);
+    let rare = best.iter().enumerate().filter(|x| (1..4).contains(x.1));
+    let rare = rare.map(|(k, n)| (String::from_utf8_lossy(numbers.get(k as u32)).into_owned(), *n));
+    let rare: Vec<String> = rare.filter(|(w, n)| people.is_rare_account(w, *n)).map(|x| x.0).collect();
+    people.parts.extend(rare);
     let there = best.iter().enumerate().filter(|x| *x.1 > 0);
     let files = there.map(|(k, n)| (numbers.get(k as u32).to_vec(), *n)).collect();
     Ok(Some((files, read.min(wanted.len()))))
@@ -186,13 +191,13 @@ impl Read {
             });
         }
         words::all(text, &mut |w| mine.push(self.words.number(w)));
-        self.seen.resize(self.words.len(), [0; 2]);
+        self.seen.resize(self.words.len(), [0; 3]);
         mine.iter().for_each(|&k| self.seen[k as usize][0] += 1);
-        crate::people::addresses(text, &mut |a| {
+        crate::people::accounts(text, &mut |a, sure| {
             words::all(a, &mut |w| {
                 // An address can begin in the middle of a word. Such a piece is none of the words of the text.
                 if let Some(n) = self.seen.get_mut(self.words.number(w) as usize) {
-                    n[1] += 1;
+                    n[if sure { 1 } else { 2 }] += 1;
                 }
             });
         });

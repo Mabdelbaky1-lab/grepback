@@ -23,7 +23,7 @@ impl Kind {
     }
 }
 
-/// A change. The names of people stay in `raw_author` and nobody reads them by accident.
+/// A change. The names of people stay in `raw_author` and `raw_account`, and nobody reads them by accident.
 #[derive(Clone, Debug, Default)]
 pub struct Commit {
     pub tree: Oid,
@@ -36,6 +36,7 @@ pub struct Commit {
     pub title: String,
     pub message: String,
     raw_author: String,
+    raw_account: String,
 }
 impl Commit {
     pub fn parse(data: &[u8], kind: OidKind) -> Result<Commit> {
@@ -64,6 +65,9 @@ impl Commit {
                     dates.0 = seconds(value);
                     let end = value.iter().position(|&b| b == b'<').unwrap_or(value.len());
                     c.raw_author = text(&value[..end], false).trim().to_string();
+                    let mail = value.get(end + 1..).unwrap_or(&[]);
+                    let name = mail.iter().position(|&b| b == b'@').unwrap_or(0);
+                    c.raw_account = text(&mail[..name], false);
                 }
                 b"committer" => dates.1 = seconds(value),
                 b"encoding" => {
@@ -84,6 +88,10 @@ impl Commit {
     /// The name of the author, without the e-mail address. Only for the person at this computer.
     pub fn author_for_local_eyes(&self) -> &str {
         &self.raw_author
+    }
+    /// What stands before the `@` in the address of the author. Only to know which words not to show.
+    pub fn account_for_local_eyes(&self) -> &str {
+        &self.raw_account
     }
 }
 fn text(b: &[u8], latin: bool) -> String {

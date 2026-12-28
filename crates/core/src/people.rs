@@ -13,6 +13,13 @@ pub struct People {
     pub parts: HashSet<String>,
     /// The same in small letters and without marks.
     bare: HashSet<String>,
+    /// How these people may be called in a file: parts of their names and of their addresses, `smuster` for Sara Muster,
+    /// all in small letters. Most of these words are ordinary ones, too (`mark`), see [`People::is_account`].
+    accounts: HashSet<String>,
+    /// Whole accounts of authors: what stands before the `@`.
+    own: HashSet<String>,
+    /// So many changes were looked through, those of side branches with them.
+    pub changes: usize,
     /// Words that stood as a password or a key in a line that was read, see [`crate::secret::words_of`].
     pub hidden: HashSet<String>,
 }
@@ -28,17 +35,62 @@ impl People {
         let mut r = repo.reader(1 << 24)?;
         let mut seen = HashSet::from([tip]);
         let mut todo = vec![tip];
-        let mut names = HashSet::new();
+        let (mut names, mut accounts) = (HashSet::new(), HashSet::new());
         while let Some(id) = todo.pop() {
             let c = repo.commit(&mut r, &id)?;
             names.insert(c.author_for_local_eyes().to_string());
+            accounts.insert((c.author_for_local_eyes().to_string(), c.account_for_local_eyes().to_string()));
             todo.extend(c.parents.iter().filter(|q| seen.insert(**q)));
         }
-        Ok(People::from(names))
+        let mut p = People::from(names);
+        p.changes = seen.len();
+        for (name, a) in accounts {
+            // `123456+name@users.noreply.github.com`
+            let a = a.split_once('+').filter(|x| x.0.bytes().all(|b| b.is_ascii_digit())).map_or(&a[..], |x| x.1);
+            words::all(a.as_bytes(), &mut |w| p.account(&String::from_utf8_lossy(w)));
+            p.made_of_a_name(&name, a);
+            p.own.insert(words::bare(a));
+        }
+        Ok(p)
+    }
+    /// Such an account can stand anywhere, as in the name of a folder that an example shows. When the word is rare, too, it
+    /// is hardly an ordinary one.
+    pub fn is_rare_account(&self, w: &str, files: u32) -> bool {
+        files < 4 && w.len() > 4 && self.own.contains(&words::bare(w))
+    }
+    /// `smuster@...` of Sara Muster is no word that code would use, so it needs no other sign.
+    fn made_of_a_name(&mut self, name: &str, account: &str) {
+        let words: Vec<String> = name.split(|c: char| !letter(c)).filter(|w| !w.is_empty()).map(words::bare).collect();
+        if account.len() > 4 && both(&words).contains(&words::bare(account)) {
+            self.parts.insert(account.to_string());
+        }
+    }
+    fn account(&mut self, w: &str) {
+        let w = words::bare(w);
+        if w.chars().count() > 2 {
+            self.accounts.insert(w);
+        }
+    }
+    /// Is this word an account or a name that somebody wrote in small letters? `n`: how often it stands in the files.
+    /// `sure`: how often of that in an address or where only a person can stand, `at`: how often behind an `@`, which is
+    /// code as well. Half of all is enough for any word, and for one that belongs to an author one of ten: `mark` and
+    /// `page` are written as code far more often.
+    pub fn is_account(&self, w: &str, n: u32, sure: u32, at: u32) -> bool {
+        // `example` is the place of all addresses that somebody made up.
+        sure + at > 0
+            && w != "example"
+            && (2 * sure >= n || 10 * (sure + at) >= n && self.accounts.contains(&words::bare(w)))
     }
     fn from(names: impl IntoIterator<Item = String>) -> People {
-        let mut p =
-            People { whole: HashMap::new(), parts: HashSet::new(), bare: HashSet::new(), hidden: HashSet::new() };
+        let mut p = People {
+            whole: HashMap::new(),
+            parts: HashSet::new(),
+            bare: HashSet::new(),
+            accounts: HashSet::new(),
+            own: HashSet::new(),
+            changes: 0,
+            hidden: HashSet::new(),
+        };
         p.add(names);
         p
     }
@@ -49,6 +101,8 @@ impl People {
             self.parts.extend(long().map(|w| w.to_string()));
             self.bare.extend(long().map(|w| words::bare(w)));
             let mut small: Vec<String> = words.iter().map(|w| words::bare(w)).collect();
+            small.iter().for_each(|w| self.account(w));
+            both(&small).iter().for_each(|w| self.account(w));
             if small.len() < 2 || NO_PEOPLE.contains(&small.join(" ").as_str()) {
                 continue;
             }
@@ -131,6 +185,18 @@ impl People {
         out + &s[done..]
     }
 }
+/// The accounts that people make of a first and a last name: `smuster`, `saramuster`, `saram`, `musters`, `mustersara`.
+fn both(name: &[String]) -> Vec<String> {
+    let [first, .., last] = name else { return vec![] };
+    let of = |w: &String| w.chars().next().map(String::from).unwrap_or_default();
+    vec![
+        of(first) + last,
+        first.clone() + last,
+        first.clone() + &of(last),
+        last.clone() + &of(first),
+        last.clone() + first,
+    ]
+}
 /// Marks stay with their letter, so that a name in two signs is one word, too.
 fn letter(c: char) -> bool {
     c.is_alphanumeric() || matches!(c as u32, 0x300..=0x36F)
@@ -188,8 +254,118 @@ pub fn addresses(text: &[u8], give: &mut impl FnMut(&[u8])) {
     }
 }
 
+/// The places of a text that name a person or a site and are no code. `true`: only that can stand there, as in an address,
+/// in `github.com/NAME`, in `TODO(NAME)` and in the line that CVS wrote (`$Id: x.c,v 1.2 2004/01/13 21:46:03 NAME Exp $`).
+/// `false`: `@NAME`, which can be code as well.
+pub fn accounts(text: &[u8], give: &mut impl FnMut(&[u8], bool)) {
+    addresses(text, &mut |a| give(a, true));
+    let name = |b: &u8| b.is_ascii_alphanumeric() || b"_-".contains(b);
+    let run = |from: usize| &text[from..from + text[from..].iter().position(|b| !name(b)).unwrap_or(text.len() - from)];
+    for (i, b) in text.iter().enumerate() {
+        match b {
+            b':' if text[i..].starts_with(b"://") => site(&text[i + 3..], give),
+            b'$' if text[i..].starts_with(b"$Id: ") || text[i..].starts_with(b"$Header: ") => {
+                let line = &text[i + 1..];
+                let line = &line[..line.iter().position(|b| b"$\n".contains(b)).unwrap_or(0)];
+                // The name stands behind the time.
+                let mut words =
+                    line.split(|b| *b == b' ').skip_while(|w| w.iter().filter(|b| **b == b':').count() != 2);
+                if let Some(who) = words.nth(1).filter(|w| !w.is_empty()) {
+                    give(who, true);
+                }
+            }
+            b'$' if text[i..].starts_with(b"$Author: ") => give(run(i + 9), true),
+            b'(' => {
+                let before = &text[i.saturating_sub(8)..i];
+                let end = before.iter().rposition(|b| !b" :".contains(b)).map_or(0, |n| n + 1);
+                let from = i + 1 + text[i + 1..].starts_with(b"@") as usize;
+                let who = run(from);
+                let next = text.get(from + who.len()).is_some_and(|b| b"):,".contains(b));
+                if next && [&b"TODO"[..], b"FIXME", b"XXX", b"HACK"].iter().any(|t| before[..end].ends_with(t)) {
+                    give(who, true);
+                }
+            }
+            b'@' if i == 0 || !name(&text[i - 1]) && !b"`'\"/.".contains(&text[i - 1]) => {
+                let who = run(i + 1);
+                if who.len() > 1 && !text.get(i + 1 + who.len()).is_some_and(|b| b"/.(".contains(b)) {
+                    give(who, false);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+/// The place of an address on the web, and the account behind it: `github.com/NAME`, `site.example/~NAME`, `/git/NAME/x.git`.
+fn site(rest: &[u8], give: &mut impl FnMut(&[u8], bool)) {
+    let end = rest.iter().position(|b| b.is_ascii_whitespace() || b"\"'<>()[]{}`".contains(b)).unwrap_or(rest.len());
+    let mut parts = rest[..end.min(400)].split(|b| *b == b'/');
+    let host = parts.next().unwrap_or(b"");
+    give(host, true);
+    const HOSTS: [&[u8]; 6] =
+        [b"github.com", b"www.github.com", b"gitlab.com", b"twitter.com", b"www.twitter.com", b"x.com"];
+    let mut account = HOSTS.contains(&host);
+    for part in parts {
+        if account || part.starts_with(b"~") {
+            give(part, true);
+        }
+        account = part == b"git" || part == b"users";
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accounts_are_found() {
+        let of = |s: &str| {
+            let mut all = vec![];
+            accounts(s.as_bytes(), &mut |a, sure| {
+                all.push(String::from_utf8_lossy(a).into_owned() + if sure { "" } else { "?" })
+            });
+            all.join(" ")
+        };
+        for (text, found) in [
+            ("$Id: x.c,v 1.2 2004/01/13 21:46:03 sexample Exp $", "sexample"),
+            ("$Id: x.c 12 2004-01-13 21:46:03Z sexample $", "sexample"),
+            ("$Id: x.c 12 $ $Id$ $Id: ", ""),
+            ("$Author: sexample $", "sexample"),
+            ("TODO(sexample): later. FIXME: (omuster) XXX(a b) f(sexample)", "sexample omuster"),
+            ("TODO (@sexample) now", "sexample sexample?"),
+            ("ask @sexample, not @media(x) or @scope/name or `@x`", "sexample?"),
+            (
+                "https://github.com/sexample/thing (http://site.example/~omuster/a)",
+                "github.com sexample site.example ~omuster",
+            ),
+            ("git://git.site.example/pub/git/sexample/x.git", "git.site.example sexample"),
+            ("(", ""),
+            ("TODO(", ""),
+            ("@", ""),
+            ("x://", ""),
+        ] {
+            assert_eq!(of(text).trim(), found, "{text}");
+        }
+    }
+    #[test]
+    fn small_letters_do_not_hide_a_name() {
+        let mut p = People::from(["Sara Muster".to_string(), "Mark Example".into()]);
+        p.account("bird42");
+        p.made_of_a_name("Sara Muster", "sara");
+        p.made_of_a_name("Sara T. Muster", "smuster");
+        p.own.insert("bird42".into());
+        assert!(p.is_rare_account("Bird42", 3) && !p.is_rare_account("bird42", 4) && !p.is_rare_account("bird43", 1));
+        assert!(p.parts.contains("smuster") && !p.parts.contains("sara"));
+        for (w, n, sure, at, yes) in [
+            ("muster", 26, 9, 0, true),
+            ("muster", 26, 0, 0, false),
+            ("smuster", 40, 0, 4, true),
+            ("bird42", 40, 4, 0, true),
+            ("mark", 5000, 400, 0, false),
+            ("nobody", 10, 4, 6, false),
+            ("nobody", 10, 5, 0, true),
+            ("example", 10, 10, 0, false),
+        ] {
+            assert_eq!(p.is_account(w, n, sure, at), yes, "{w} {n} {sure} {at}");
+        }
+    }
     #[test]
     fn addresses_are_found() {
         let of = |s: &str| {
