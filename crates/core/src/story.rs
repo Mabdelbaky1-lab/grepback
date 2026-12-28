@@ -600,7 +600,8 @@ impl List {
     /// files that are left out for their whole stay because of another version.
     /// `false`: not everything could be read, so nobody may say anything.
     pub fn uncounted(&self, step: u32, now: bool, give: &mut dyn FnMut(&str, &[u8])) -> Result<bool, Error> {
-        const MOST: usize = 200 << 20;
+        // The kernel of Linux has half a gigabyte of such files: lists of registers that a program wrote.
+        const MOST: usize = 1 << 30;
         let line = self.state(step)?;
         let mut r = self.repo.reader(1 << 24)?;
         let one = Progress::new(1);

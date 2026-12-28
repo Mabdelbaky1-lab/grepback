@@ -148,6 +148,7 @@ function blend(a,b,e,cx,g){const h=g.H/K;let l='',r='';for(let k=0;k<K;k++){cons
 function idx(s){let a=0,b=N;while(a<b){const m=(a+b)>>1;X[m]<=s?a=m+1:b=m}return Math.max(0,a-1)}
 
 /* ---- the notes beside the shape ---- */
+const cameAs=L=>old(L)?'old':first(L)?'first':'came';
 function events(L,max){const e=[],s=L.s;for(let k=0;k<s.length;k++){const was=k?s[k-1][1]:0,c=s[k][1];e.push({i:s[k][0],was,c,kind:!k?'came':!was?'again':!c?'left':c>was?'up':'down',size:Math.abs(c-was)})}
  const must=e.filter(x=>x===e[0]||(x.kind==='left'&&x===e[e.length-1]));const rest=e.filter(x=>!must.includes(x)&&(x.kind==='again'||x.kind==='left'||x.size>=Math.max(3,L.top*.12))).sort((a,b)=>(b.kind==='left'||b.kind==='again')-(a.kind==='left'||a.kind==='again')||b.size-a.size||b.i-a.i).slice(0,Math.max(0,max-must.length));
  return must.concat(rest).sort((a,b)=>b.i-a.i)}
@@ -157,14 +158,14 @@ const msg=(i,o)=>C[i][2]?el('div',{cls:'msg',dir:'auto',...o},C[i][2]):P.public?
 const link=(i,full)=>{const x=el('bdi',{},full?ts('r.change',{id:C[i][0]}):C[i][0]);return P.link?el('a',{href:P.link.replace('{commit}',C[i][4]),rel:'noreferrer'},x):x};
 function notes(V,g){
  if(F.length===1){const v=V[0];if(!v.L)return;if(!v.L.gone)now(v.L,g.c[0],g,v.part);const ev=events(v.L,g.narrow?5:Math.max(5,Math.min(8,Math.floor(g.H/72))));const x=g.notes,wd=g.W-x-g.edge;
-  const boxes=ev.map(e=>{const head=e.kind==='up'||e.kind==='down'?ts('n.'+e.kind,{x:nf.format(e.size)}):T['n.'+(e.kind==='came'&&old(v.L)?'old':e.kind)];
+  const boxes=ev.map(e=>{const head=e.kind==='up'||e.kind==='down'?ts('n.'+e.kind,{x:nf.format(e.size)}):T['n.'+(e.kind==='came'?cameAs(v.L):e.kind)];
    const n=el('div',{cls:'note',style:`inset-inline-start:${x}px;width:${wd}px`},el('div',{},el('b',{},head),e.kind==='came'&&old(v.L)?null:' '+day(e.i),e.kind==='came'?null:[' ',el('span',{cls:'ft'},ts('n.fromto',{a:nf.format(e.was),b:nf.format(e.c)}))]),e.kind==='came'&&old(v.L)?null:msg(e.i));const lw=lastOf(v.L.w);if(!g.narrow&&e.kind==='left'&&e===ev[0]&&lw)n.append(el('div',{cls:'code tail','aria-hidden':'true'},...excerpt(lw[2],v.L.w,Math.floor((wd-24)/7.25)).map(z=>el('div',{},...cutLine(z,v.L.w)))));over.append(n);return{n,y:g.y(X[e.i]),h:n.offsetHeight,e}});
   /* push the notes apart: newest on top */
   let y=10;boxes.forEach(b=>{b.t=Math.max(y,b.y-13);y=b.t+b.h+10});let lim=g.H-8;for(let k=boxes.length-1;k>=0;k--){const b=boxes[k];if(b.t+b.h>lim)b.t=lim-b.h;lim=b.t-10}
   boxes.forEach(b=>{b.n.style.top=b.t+'px';const half=Math.max(b.e.c,b.e.was)*g.unit/2,s=x-8,yy=b.t+13,k=g.c[0]+half+5,m=Math.max(k+4,x-(g.narrow?16:44));
    lifeGLine([[k,b.y],[m,b.y],[s,yy]],g)});
  }else V.forEach((v,i)=>{if(!v.L)return;const L=v.L,c=g.c[i];const put=(txt,y)=>over.append(el('div',{cls:'note small',style:`inset-inline-start:${c}px;top:${y}px`},...txt));
-  const y0=g.y(X[L.first]);put([el('b',{},T[old(L)?'n.old':'n.came']),' ',old(L)?'':g.narrow?String(new Date(X[L.first]*1000).getUTCFullYear()):day(L.first)],Math.min(g.H-24,y0+5));
+  const y0=g.y(X[L.first]);put([el('b',{},T['n.'+cameAs(L)]),' ',old(L)?'':g.narrow?String(new Date(X[L.first]*1000).getUTCFullYear()):day(L.first)],Math.min(g.H-24,y0+5));
   if(!L.gone)now(L,c,g,v.part);
   if(L.gone)put([el('b',{},T['n.left']),' ',g.narrow?String(new Date(X[L.last[0]]*1000).getUTCFullYear()):day(L.last[0])],Math.max(4,g.y(X[L.last[0]])-28))})}
 const lastOf=w=>{const a=B.about(w);return a?a.last:null};
@@ -179,6 +180,7 @@ function now(L,c,g,pale){const h=L.now*g.unit/2,e=el('div',{cls:'note at',style:
 function lifeGLine(p,g){leadG.append(sv('path',{d:p.map((q,i)=>(i?'L':'M')+g.px(q[0]).toFixed(1)+' '+q[1].toFixed(1)).join(''),fill:'none',stroke:'var(--on)','stroke-width':1.25,'stroke-opacity':.75}))}
 
 /* ---- the story in one or two sentences ---- */
+const first=L=>!shallow&&N>1&&L.first===0;  /* in the first change already: a project can be older than its history */
 const old=L=>shallow&&L.first===0;  /* in a shallow copy nobody knows when such a word came */
 /* gone is said of the files that are counted; when a word stands in another one, that is said, too */
 const still=(L,w)=>{if(!L.gone)return[];const x=(B.about(L.w)||{}).still;return x?[' ',...t(x[0]?'s.still':'s.still0',{w,n:uses(x[0]),file:x[1]})]:P.uncounted_read?[]:[' ',...t('s.maybe',{w})]};
@@ -186,8 +188,8 @@ function sentence(L,W){const o=[],s=L.s,w=W||w_(L.w);
  if(old(L)){o.push(...(L.gone?t('s.oldgone',{w,date:day(L.last[0])}):t('s.old',{w,now:uses(L.now)})));return o}
  if(L.gone){const was=s[s.length-2][1],d=dur(X[L.first],X[L.last[0]]),date=day(L.last[0]);
   if(L.top===1&&!L.backs)o.push(...t('s.once',{w,dur:d,date}));else o.push(...t(was>1&&was===L.top||was>9?'s.cut':'s.faded',{w,dur:d,peak:uses(L.top),date}))}
- else if(L.top===1&&!L.backs)o.push(...t('s.onceh',{w,date:day(L.first)}));
- else{o.push(...t('s.here',{w,date:day(L.first),now:uses(L.now)}));if(L.top>L.now)o.push(' ',...t('s.top',{date:day(L.topI),peak:uses(L.top)}))}
+ else if(L.top===1&&!L.backs)o.push(...t(first(L)?'s.firsth':'s.onceh',{w,date:day(L.first)}));
+ else{o.push(...t(first(L)?'s.first':'s.here',{w,date:day(L.first),now:uses(L.now)}));if(L.top>L.now)o.push(' ',...t('s.top',{date:day(L.topI),peak:uses(L.top)}))}
  if(L.backs)o.push(' ',...t('s.back.'+pr.select(L.backs),{n:nf.format(L.backs)}));return o}
 const QUARTER=7884000;
 const asleep=TODAY-TL>QUARTER;
@@ -236,6 +238,7 @@ function story(V){side.textContent='';const main=el('p',{cls:'story',id:'story'}
  }else{const L=V.map(v=>v.L);
   if(L.every(Boolean)&&!V.some(v=>v.part)){
    if(ask)main.append(...finish(L[0],L[1]));
+   else if(L.length===2&&L[0].gone&&L[1].gone)main.append(...t('c.gone',{a:w_(L[0].w),da:day(L[0].last[0]),b:w_(L[1].w),db:day(L[1].last[0])}));
    else if(L.length===2&&L[0].gone!==L[1].gone)main.append(...(L[0].gone?finish(L[0],L[1]):finish(L[1],L[0])));
    else if(L.length===2&&same(L[0],L[1]))main.append(...t('c.same',{a:w_(L[0].w),b:w_(L[1].w)}));
    else main.append(...t(L.length===2?'c.two':'c.three',{a:w_(L[0].w),na:uses(L[0].now),b:w_(L[1].w),nb:uses(L[1].now),...(L[2]?{c:w_(L[2].w),nc:uses(L[2].now)}:{})}));
@@ -336,7 +339,7 @@ function card(ws,o){o=o||{};const W=1200,Hh=630,k=o.scale||2,cv=D.createElement(
  const wrap=(s,x,yy,wd,lh,max)=>{const p=s.split(' ');let r='',n=0;for(let i=0;i<p.length;i++){const q=r?r+' '+p[i]:p[i];if(c.measureText(q).width>wd&&r){if(++n===max){while(c.measureText(r+'…').width>wd)r=r.slice(0,-1);c.fillText(r.trimEnd()+'…',x,yy);return yy+lh}c.fillText(r,x,yy);yy+=lh;r=p[i]}else r=q}c.fillText(r,x,yy);return yy+lh};
  c.textAlign='start';c.fillStyle=col('on');
  if(ws.length===1){const l=L[0],iso=lang==='ar'?'\u2068'+l.w+'\u2069':l.w;c.font='700 33px '+F1;let yy=wrap(sentence(l,iso).join(''),px(734),sky+66,430,43,7);if(l.gone){c.font='400 22px '+F1;const m=still(l,iso).slice(1).join('');if(m)yy=wrap(m,px(734),yy+6,430,30,3);if(C[l.last[0]][2])wrap('\u2068'+C[l.last[0]][2]+'\u2069',px(734),yy+14,430,30,3)}}
- else L.forEach((l,i)=>{const cx=x0+z*(i+.5);c.font='400 21px '+F1;c.textAlign='start';if(!l.gone)c.fillText(uses(l.now),px(cx+l.now*u/2+12),sky+24);c.textAlign='center';const yb=y(X[l.first])+20;if(yb<Hh-14){c.fillText(T['n.came']+' '+day(l.first),px(cx),yb)}if(l.gone)c.fillText(T['n.left']+' '+day(l.last[0]),px(cx),y(X[l.last[0]])-18)});
+ else L.forEach((l,i)=>{const cx=x0+z*(i+.5);c.font='400 21px '+F1;c.textAlign='start';if(!l.gone)c.fillText(uses(l.now),px(cx+l.now*u/2+12),sky+24);c.textAlign='center';const yb=y(X[l.first])+20;if(yb<Hh-14){c.fillText(T['n.'+(first(l)?'first':'came')]+' '+day(l.first),px(cx),yb)}if(l.gone)c.fillText(T['n.left']+' '+day(l.last[0]),px(cx),y(X[l.last[0]])-18)});
  c.textBaseline='alphabetic';c.font='700 24px '+F1;c.fillStyle=col('ink');const one=ws.length===1,ax=one?px(W-36):px(36);c.textAlign=one?'end':'start';c.fillText(P.name,ax,one?58:44);c.font='400 19px '+F1;c.fillStyle=col('soft');c.fillText(T.name,ax,one?88:72);
  return cv}
 /* for the small pages with their own preview (site/): await grepbackCard(['word']) gives the picture as a data address */

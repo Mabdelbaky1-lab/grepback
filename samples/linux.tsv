@@ -10,7 +10,7 @@ page folio	Memory in pieces: the old word, and the one that came in November 202
 lock_kernel	The big lock. Whoever held it made all the others wait. At most {u}.	القفل الكبير. من أمسكه جعل الآخرين كلهم ينتظرون. الذروة: {u}.
 BUG_ON WARN_ON	Two answers to what can never happen: stop, or only complain.	ردّان على ما لا يمكن أن يحدث: التوقف، أو الاكتفاء بالشكوى.
 kzfree kfree_sensitive	Two names for one job: wipe the memory before giving it back.	اسمان لعمل واحد: مسح الذاكرة قبل إعادتها.
-__devinit	A mark on thousands of functions. Around the new year of 2013 it went within a month. At most {u}.	علامة على آلاف الدوال، زالت خلال شهر واحد مع بداية 2013. الذروة: {u}.
+__devinit	A mark on thousands of functions. Around the new year of 2013 nearly all of them went within a month. At most {u}.	علامة على آلاف الدوال، زالت كلها تقريبًا خلال شهر واحد مع بداية 2013. الذروة: {u}.
 Spectre Meltdown	Two holes in processors that the world heard of in January 2018.	ثغرتان في المعالجات سمع بهما العالم في يناير 2018.
 BitKeeper git	The tool that kept Linux before Git, and Git itself.	الأداة التي حفظت شيفرة Linux قبل Git، ثم Git نفسه.
 whitelist allowlist	Two names for a list of what may pass.	اسمان لقائمة ما يُسمح بمروره.

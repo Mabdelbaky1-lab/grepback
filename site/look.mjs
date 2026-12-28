@@ -1,12 +1,13 @@
 // node site/look.mjs SITE [PICTURES] : opens a finished site from an address (127.0.0.1) in Chrome, like a visitor: the first page and every
-// project in both languages, on a computer and on a phone, every link and every small page. It ends with 1 when something is wrong.
+// project in both languages, on a computer and on a phone, every link and every small page. It ends with 1 when something is wrong, and with 3 when
+// only the browser itself broke down or gave no answer: that has happened once in many looks, so the workflow looks a second time then, not a third.
 import fs from 'node:fs'; import path from 'node:path'; import { chrome, sleep } from './chrome.mjs'; import { serve } from './serve.mjs';
 const [, , folder, pictures = ''] = process.argv, info = JSON.parse(fs.readFileSync(path.join(folder, 'site.json'), 'utf8'));
 // A project on GitHub lies below /grepback/, so the trial does it, too: a link to "/" by mistake would be found here.
 const way = new URL(info.address).pathname, holder = fs.mkdtempSync(path.join(path.resolve(folder, '..'), 'look-')); let top = holder;
 if (way !== '/') { const parts = way.split('/').filter(Boolean); for (const p of parts.slice(0, -1)) { top = path.join(top, p); fs.mkdirSync(top) } fs.symlinkSync(path.resolve(folder), path.join(top, parts.at(-1)), 'junction') }
 const s = await serve(way === '/' ? folder : holder, 0, way), at = s.address + way.slice(1), real = u => u.startsWith(info.address) ? at + u.slice(info.address.length) : u;
-let bad = 0, looks = 0; const ok = (what, yes, seen) => { looks++; if (!yes) { bad++; console.log('WRONG  ' + what + ': ' + JSON.stringify(seen)) } else if (!/^quiet /.test(what)) console.log('ok     ' + what) };
+let bad = 0, looks = 0, gone_ = false; const ok = (what, yes, seen) => { looks++; if (!yes) { bad++; console.log('WRONG  ' + what + ': ' + JSON.stringify(seen)) } else if (!/^quiet /.test(what)) console.log('ok     ' + what) };
 const all = (d, f = d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(path.join(d, e.name), f) : [path.relative(f, path.join(d, e.name)).split(path.sep).join('/')]);
 const c = await chrome(), shot = async (n, full) => { if (pictures) await c.picture(path.join(pictures, n + '.png'), full) };
 const story = "document.getElementById('story').textContent", ready = "document.documentElement.dataset.ready==='2'";
@@ -51,6 +52,6 @@ try {
   ok(`${small.length} small pages send a person on to the word`, !gone.length, gone.slice(0, 4));
   await c.open(at + 'nothing/here', {}); ok('a wrong address: a page in both languages, with a way back', await c.js(`document.querySelectorAll('.button').length===2&&[...document.querySelectorAll('.button')].every(a=>a.href.startsWith(${JSON.stringify(at)}))`) && s.asked.some(a => a[0] === 404 && a[1].endsWith('nothing/here')), await c.js('document.body.innerText.slice(0,200)')); await shot('404');
   await sleep(100); const none = s.asked.filter(a => a[0] >= 400 && !a[1].endsWith('nothing/here')); ok('every file that was asked for was there', !none.length, none.slice(0, 5));
-} catch (e) { ok('no step broke off', false, e.stack) }
+} catch (e) { gone_ = /broke down|no answer|Chrome is gone/.test(e.message); ok('no step broke off', false, e.stack) }
 await c.close(); s.close(); if (way !== '/') { fs.unlinkSync(path.join(top, way.split('/').filter(Boolean).at(-1))) } for (let d = top; d.startsWith(holder); d = path.dirname(d)) fs.rmdirSync(d);
-console.log(`${looks} looks, ${bad ? bad + ' wrong' : 'all right'}`); process.exit(bad ? 1 : 0);
+console.log(`${looks} looks, ${bad ? bad + ' wrong' : 'all right'}`); process.exit(bad ? gone_ && bad === 1 ? 3 : 1 : 0);

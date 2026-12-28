@@ -17,11 +17,11 @@ ok('says that it still stands in a file that is not counted', /still stands 3 ti
 await shot('01-start');
 // Without a mouse (as on the computers of GitHub) the page leaves the focus alone, so the word is clicked first.
 if (!await js("matchMedia('(pointer:fine)').matches")) { await click("document.querySelector('input[type=text]')"); await sleep(200) }
-await type('http'); ok('typing takes the place of the old word', /^http came on/.test(await story()), await story()); await shot('02-typed');
+await type('http'); ok('typing takes the place of the old word', /^http has been here since the first change/.test(await story()), await story()); await shot('02-typed');
 // A link right after typing. On a slow computer the page writes the typed word into the address before the news about the link has come. Here
 // the news is held back on purpose: the address changes without a word, and the page hears of it half a second later.
 await js("(() => { const f = document.querySelector('input[type=text]'); f.value = 'Boston'; f.dispatchEvent(new Event('input', { bubbles: true })); history.replaceState(null, '', '#w=isdigit') })()"); await sleep(500);
-ok('the page writes nothing over a link that was just used', await hash() === '#w=isdigit', await hash()); await js("dispatchEvent(new HashChangeEvent('hashchange')),1"); await sleep(400); ok('and follows it', /^isdigit came/.test(await story()), await story());
+ok('the page writes nothing over a link that was just used', await hash() === '#w=isdigit', await hash()); await js("dispatchEvent(new HashChangeEvent('hashchange')),1"); await sleep(400); ok('and follows it', /^isdigit has been here/.test(await story()), await story());
 await open('?lang=en'); if (!await js("matchMedia('(pointer:fine)').matches")) { await click("document.querySelector('input[type=text]')"); await sleep(200) } await type('http');
 ok('the word stands in the address', (await hash()) === '#w=http', await hash());
 await click(button('Put another word beside it')); await type('https'); ok('two words', /http is here 5\d times, https 1,\d\d\d times/.test(await story()), await story()); await shot('03-two-words');
@@ -33,7 +33,7 @@ await click("document.querySelector('.field input')"); await type('zebra'); ok('
 await click("document.querySelector('.field input')"); await type('raise ValueError('); ok('more than a word: it does not say "never"', /single words only/.test(await story()) && !/never/.test(await story()), await story()); await shot('07-text');
 await click("document.querySelector('.field input')"); await type('q7ZpL2mX9vRt4KsW8nYb'); ok('like a key: it does not say "never"', /cannot say/.test(await story()), await story());
 await click("document.querySelector('.field input')"); await key('Backspace'); await sleep(300); ok('empty field', /^Type a word/.test(await story()), await story()); await shot('08-empty');
-await click("document.querySelectorAll('.gallery a')[1]"); ok('a small picture opens the pair', /No date: it is becoming more/.test(await story()), await story()); await sleep(250); await shot('09-pair');
+await click("document.querySelectorAll('.gallery a')[1]"); ok('a small picture opens the pair with its numbers', /^In the newest change isdigit is here 8 times, isdigits 379 times\.$/.test(await story()), await story()); await sleep(250); await shot('09-pair');
 await open('?lang=en');
 { await b.move(460, 700); await sleep(150); ok('the pointer cuts the layers', await js("document.querySelector('.ground').classList.contains('cutting')"), 0); await shot('10-cut');
   await click([460, 700]); await click(button('Newer change')); ok('newer change', await js("/Boston|times/.test(document.querySelector('.cut .say').textContent)"), 0); await shot('11-newer') }

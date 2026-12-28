@@ -43,6 +43,8 @@ s.faded,"{w} was here for {dur}, at most {peak}. The last one went on {date}.",�
 s.once,"{w} was here one time only, for {dur}. It went on {date}.",وردت {w} هنا مرة واحدة فقط، وبقيت {dur}، ثم اختفت في {date}.,"story: one use, gone"
 s.onceh,{w} came on {date}. It is here one time only.,ظهرت {w} في {date}، وهي هنا مرة واحدة فقط.,"story: one use, still here"
 s.here,{w} came on {date}. In the newest change it is here {now}.,ظهرت {w} في {date}، وترد {now} في أحدث تغيير.,story: still here
+s.first,"{w} has been here since the first change, {date}. In the newest change it is here {now}.",{w} موجودة منذ أول تغيير في {date}، وترد {now} في أحدث تغيير.,"story: still here, and in the very first change already. The project may be older than its history, so nobody knows when it came"
+s.firsth,"{w} has been here since the first change, {date}, one time only.",{w} موجودة منذ أول تغيير في {date}، وهي هنا مرة واحدة فقط.,"story: one use, in the very first change already"
 s.old,{w} is older than this copy. In the newest change it is here {now}.,الكلمة {w} أقدم من هذه النسخة، وترد {now} في أحدث تغيير.,"story: shallow copy, word was there from its first change"
 s.oldgone,{w} is older than this copy. The last one went on {date}.,الكلمة {w} أقدم من هذه النسخة، واختفى آخر ورود لها في {date}.,"story: shallow copy, word was there from its first change and is gone"
 s.top,It was here most often on {date}: {peak}.,وكانت ذروتها في {date}: {peak}.,story: added when the height was earlier
@@ -64,6 +66,7 @@ s.marks,"Here, but written with other signs for the same letters:",موجودة 
 s.part,"No whole word is written like that. The pale shape shows {w}, which begins the same.",لا توجد كلمة كاملة بهذه الكتابة. الرسم الباهت لكلمة {w} التي تبدأ بالحروف نفسها.,story: only the start of a word
 s.empty,Type a word. Names from the code are words too.,اكتب كلمة. وأسماء المتغيرات والدوال كلمات أيضًا.,story: field is empty
 c.same,{a} and {b} go together: the same count in every change.,تسير {a} و{b} معًا: العدد نفسه في كل تغيير.,two words with the same life
+c.gone,"{a} has been gone since {da}, {b} since {db}.",اختفت {a} في {da}، و{b} في {db}.,"two words, both gone"
 c.two,"In the newest change {a} is here {na}, {b} {nb}.",في أحدث تغيير: {a} {na}، و{b} {nb}.,two or three words
 c.three,"In the newest change {a} is here {na}, {b} {nb}, {c} {nc}.",في أحدث تغيير: {a} {na}، و{b} {nb}، و{c} {nc}.,three words
 h.ask,When is {a} gone?,متى تختفي {a}؟,button beside two words
@@ -73,6 +76,7 @@ h.grew,No date: it is becoming more. Since {date} {a} went from {x} to {y}.,لا
 h.date,"{n} left. If it goes on as in the last 12 months, the last one goes between {from} and {to}.",المتبقي {n}. وإذا استمر الحال كما كان في آخر 12 شهرًا، فسيختفي آخرها بين {from} و{to}.,when are we finished: a careful date
 h.how,"The two dates come from the slowest and the fastest of the last four quarters. It is a calculation, not a promise.",حُسب التاريخان من أبطأ ربع وأسرع ربع في آخر أربعة أرباع سنوية. هذا تقدير وليس وعدًا.,when are we finished: small print
 n.came,Came,ظهرت,note at the shape
+n.first,From the start,منذ البداية,"note at the shape: in the very first change already"
 n.old,Already here,موجودة من قبل,"note at the shape, shallow copy"
 n.again,Came back,عادت,note at the shape
 n.left,Gone,اختفت,note at the shape

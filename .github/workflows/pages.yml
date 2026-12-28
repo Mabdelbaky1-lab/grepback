@@ -120,7 +120,9 @@ jobs:
           mkdir -p made
           node site/make.mjs site made site-ready $SEEN
       - name: Look at it like a visitor
-        run: node site/look.mjs site-ready lab/looks
+        run: |
+          code=0; node site/look.mjs site-ready lab/looks || code=$?
+          if [ $code = 3 ]; then echo "the browser broke down, once more"; node site/look.mjs site-ready lab/looks; else exit $code; fi
       - name: Write down everything that can be read on it
         if: ${{ !cancelled() }}
         run: node site/read.mjs site-ready lab/looks/texts
