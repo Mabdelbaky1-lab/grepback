@@ -213,9 +213,12 @@ pub fn walk(repo: &Repo, line: &Line, skip: Skip, area: Area, p: &Progress) -> R
     let parts = line.trees.len().div_ceil(together);
     p.start("reading the changes", parts);
     let (only, not) = (Only::new(area.only), Only::new(area.not));
+    // Folders are remembered by each thread for itself. All together they get no more than a quarter of a gigabyte (and the
+    // same again for those that are about to be forgotten).
+    let cache = ((256 << 20) / p.threads.min(parts).max(1)).clamp(8 << 20, 48 << 20);
     let results = each(p, parts, |todo| {
         let mut w = Walker {
-            r: repo.reader(48 << 20)?,
+            r: repo.reader(cache)?,
             skip,
             only: only.as_ref(),
             not: not.as_ref(),

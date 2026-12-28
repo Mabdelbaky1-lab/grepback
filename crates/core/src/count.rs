@@ -116,6 +116,8 @@ pub struct Part {
     pub heaps: Vec<Vec<u8>>,
     /// The last word that was written to each heap.
     last: Vec<u32>,
+    /// A heap with more bytes than that is put in order.
+    full: Vec<usize>,
     left: Vec<(u32, Reason)>,
     /// Hits of the one piece of text that was asked for.
     needle: Vec<(u32, i64)>,
@@ -144,11 +146,46 @@ impl Default for Part {
             words: Words::default(),
             heaps: vec![vec![]; HEAPS],
             last: vec![0; HEAPS],
+            full: vec![FULL; HEAPS],
             left: vec![],
             needle: vec![],
             secrets: HashSet::new(),
             work: Work::default(),
         }
+    }
+}
+impl Part {
+    /// Brings the hits of each word in a heap together, which came one by one from many files. Then every step is a small
+    /// gap, and what files gave to each other is gone. It is worth the time only for large histories, whose heaps would not
+    /// fit into the memory.
+    fn tidy(&mut self, k: usize, [hits, spare]: &mut [Vec<Hit>; 2]) {
+        hits.clear();
+        let mut t = pack::Take::new(&self.heaps[k]);
+        let mut word = 0;
+        while !t.is_empty() {
+            word += t.signed();
+            let mut before = 0;
+            for _ in 0..t.number() {
+                let (step, n) = t.hit(&mut before);
+                hits.push(Hit { word: word as u32, step, n });
+            }
+        }
+        sort(hits, spare);
+        self.heaps[k].clear();
+        self.last[k] = 0;
+        for of_word in hits.chunk_by(|a, b| a.word == b.word) {
+            self.add(k, of_word);
+        }
+        self.full[k] = FULL.max(2 * self.heaps[k].len());
+        self.heaps[k].shrink_to(self.full[k]);
+    }
+    /// Writes the hits of one word, in the order of their steps, behind the others of its heap.
+    fn add(&mut self, k: usize, of_word: &[Hit]) {
+        let to = &mut self.heaps[k];
+        pack::signed(to, of_word[0].word as i64 - self.last[k] as i64);
+        self.last[k] = of_word[0].word;
+        pack::number(to, of_word.len() as u64);
+        pack::hits(to, of_word.iter().map(|h| (h.step, h.n)));
     }
 }
 pub const HEAPS: usize = 64;
@@ -422,11 +459,28 @@ struct Family<'a> {
     touched: Vec<u32>,
     hits: Vec<Hit>,
     spare: Vec<Hit>,
+    tidy: [Vec<Hit>; 2],
 }
+/// So many hits are held at once by one thread: 8 MB, and the same again while they are sorted.
+const MANY: usize = 1 << 19;
+/// A heap that has grown to so many bytes is put in order for the first time.
+const FULL: usize = 256 << 10;
 
+/// In order, with one hit for each word and step, and without those that cancel each other.
+fn sort(hits: &mut Vec<Hit>, spare: &mut Vec<Hit>) {
+    deal(hits, spare);
+    hits.dedup_by(|b, a| {
+        let same = (a.word, a.step) == (b.word, b.step);
+        if same {
+            a.n += b.n;
+        }
+        same
+    });
+    hits.retain(|h| h.n != 0);
+}
 /// By word, then by step. Large families have millions of hits, and then it is quicker to deal them out like cards,
 /// ten bits at a time from the lowest, than to compare them.
-fn sort(hits: &mut Vec<Hit>, spare: &mut Vec<Hit>) {
+fn deal(hits: &mut Vec<Hit>, spare: &mut Vec<Hit>) {
     if hits.len() < 2000 {
         hits.sort_unstable_by_key(|h| (h.word as u64) << 32 | h.step as u64);
         return;
@@ -480,6 +534,7 @@ impl<'a> Family<'a> {
             touched: vec![],
             hits: vec![],
             spare: vec![],
+            tidy: Default::default(),
         }
     }
     fn kids(&self, n: u32) -> &'a [u32] {
@@ -500,28 +555,29 @@ impl<'a> Family<'a> {
         self.presence();
         for k in 0..self.order.len() {
             self.member(k)?;
+            // A file with many thousand versions. What is put away in several parts adds up later.
+            if self.hits.len() > MANY {
+                self.put_away();
+            }
         }
+        self.put_away();
+        Ok(())
+    }
+
+    /// Sorts what was found and packs it into the heaps.
+    fn put_away(&mut self) {
         // Many changes meet here again: what one member adds, its neighbour takes away.
         sort(&mut self.hits, &mut self.spare);
-        self.hits.dedup_by(|b, a| {
-            let same = (a.word, a.step) == (b.word, b.step);
-            if same {
-                a.n += b.n;
-            }
-            same
-        });
-        self.hits.retain(|h| h.n != 0);
         for of_word in self.hits.chunk_by(|a, b| a.word == b.word) {
-            let word = of_word[0].word;
-            let k = heap(self.part.words.get(word));
-            let to = &mut self.part.heaps[k];
-            pack::signed(to, word as i64 - self.part.last[k] as i64);
-            self.part.last[k] = word;
-            pack::number(to, of_word.len() as u64);
-            pack::hits(to, of_word.iter().map(|h| (h.step, h.n)));
+            let k = heap(self.part.words.get(of_word[0].word));
+            self.part.add(k, of_word);
+            if self.part.heaps[k].len() > self.part.full[k] {
+                self.part.tidy(k, &mut self.tidy);
+            }
         }
         self.hits.clear();
-        Ok(())
+        self.hits.shrink_to(MANY);
+        self.spare.shrink_to(MANY);
     }
 
     /// Adds the events of the children to those of the parents, from the leaves to the root.
@@ -701,6 +757,42 @@ mod tests {
         assert_eq!(get(&mut vec![s(8, 10), s(0, 5)]), ["two", "four"]);
         assert_eq!(get(&mut vec![s(0, 10), s(10, 8)]), ["three", "four"]);
     }
+    /// A heap that is put in order again and again says the same as before, in fewer bytes.
+    #[test]
+    fn a_tidy_heap_says_the_same() {
+        let read = |p: &Part| {
+            let mut sums: HashMap<(i64, u32), i64> = HashMap::new();
+            let mut t = pack::Take::new(&p.heaps[3]);
+            let mut word = 0;
+            while !t.is_empty() {
+                word += t.signed();
+                let mut before = 0;
+                for _ in 0..t.number() {
+                    let (step, n) = t.hit(&mut before);
+                    *sums.entry((word, step)).or_default() += n;
+                }
+            }
+            sums.retain(|_, n| *n != 0);
+            sums
+        };
+        let (mut a, mut b) = (Part::default(), Part::default());
+        let mut dice = crate::words::tests::Dice(5);
+        for round in 0..3000 {
+            let mut run: Vec<Hit> =
+                (0..1 + dice.to(4)).map(|_| Hit { word: dice.to(40) as u32, step: dice.to(90) as u32, n: 1 }).collect();
+            let n = [1, -1, 1, -300][dice.to(4)];
+            run.iter_mut().for_each(|h| (h.word, h.n) = (round % 40, n));
+            sort(&mut run, &mut vec![]);
+            a.add(3, &run);
+            b.add(3, &run);
+            if dice.to(400) == 0 {
+                b.tidy(3, &mut Default::default());
+            }
+        }
+        b.tidy(3, &mut Default::default());
+        assert_eq!(read(&a), read(&b));
+        assert!(b.heaps[3].len() * 3 < a.heaps[3].len());
+    }
     #[test]
     fn both_ways_to_sort_are_the_same() {
         let mut dice = crate::words::tests::Dice(3);
@@ -710,7 +802,7 @@ mod tests {
                 .collect();
             let mut b = a.clone();
             b.sort_by_key(|h| (h.word, h.step));
-            sort(&mut a, &mut vec![]);
+            deal(&mut a, &mut vec![]);
             assert_eq!(a, b);
         }
     }
