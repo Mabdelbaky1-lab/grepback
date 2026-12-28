@@ -18,6 +18,11 @@ await shot('01-start');
 // Without a mouse (as on the computers of GitHub) the page leaves the focus alone, so the word is clicked first.
 if (!await js("matchMedia('(pointer:fine)').matches")) { await click("document.querySelector('input[type=text]')"); await sleep(200) }
 await type('http'); ok('typing takes the place of the old word', /^http came on/.test(await story()), await story()); await shot('02-typed');
+// A link right after typing. On a slow computer the page writes the typed word into the address before the news about the link has come. Here
+// the news is held back on purpose: the address changes without a word, and the page hears of it half a second later.
+await js("(() => { const f = document.querySelector('input[type=text]'); f.value = 'Boston'; f.dispatchEvent(new Event('input', { bubbles: true })); history.replaceState(null, '', '#w=isdigit') })()"); await sleep(500);
+ok('the page writes nothing over a link that was just used', await hash() === '#w=isdigit', await hash()); await js("dispatchEvent(new HashChangeEvent('hashchange')),1"); await sleep(400); ok('and follows it', /^isdigit came/.test(await story()), await story());
+await open('?lang=en'); if (!await js("matchMedia('(pointer:fine)').matches")) { await click("document.querySelector('input[type=text]')"); await sleep(200) } await type('http');
 ok('the word stands in the address', (await hash()) === '#w=http', await hash());
 await click(button('Put another word beside it')); await type('https'); ok('two words', /http is here 5\d times, https 1,\d\d\d times/.test(await story()), await story()); await shot('03-two-words');
 await click("document.querySelectorAll('.field input')[1]"); await type('isdigi'); ok('half a word beside a whole one', /No whole word is written like that.*isdigit/.test(await story()), await story());

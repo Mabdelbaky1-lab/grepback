@@ -79,7 +79,10 @@ function fromHash(){const p=new URLSearchParams(location.hash.slice(1)),w=asked(
 function hash(){const p=new URLSearchParams();F.filter(Boolean).forEach(w=>p.append('w',w));if(ask)p.append('gone','');return '#'+p.toString()}
 here=()=>F.some(Boolean)?hash():location.hash;
 /* writes the words into the address. step: a word was chosen, not typed, so the button of the browser leads back to the one before */
-function address(step){if(F.some(Boolean)&&location.hash!==hash())try{history[step?'pushState':'replaceState'](null,'',hash())}catch(e){/* Safari allows only so many in ten seconds */}}
+/* known: the address as the page has read or written it. When another one stands there, somebody has just used a link or the way back, and
+   the news about it is still on its way: then nothing is written over it. */
+let known=location.hash;
+function address(step){if(location.hash===known&&F.some(Boolean)&&known!==hash())try{history[step?'pushState':'replaceState'](null,'',hash());known=location.hash}catch(e){/* Safari allows only so many in ten seconds */}}
 /* other words by a button: what was typed until now stays in the address behind it */
 function choose(change){address();change();F.forEach(w=>bad.delete(w));ask=false;cutI=null;address(true);build();go(true)}
 
@@ -350,7 +353,7 @@ if(location.protocol==='file:'){box('copy').hidden=true;box('hash').hidden=true}
 box('copy').addEventListener('click',async e=>{const b=e.currentTarget,url=location.href.split('#')[0]+here();try{await navigator.clipboard.writeText(url)}catch(x){const a=el('textarea',{},url);D.body.append(a);a.select();D.execCommand('copy');a.remove()}b.textContent=T.copied;setTimeout(()=>b.textContent=T.copy,1800)});
 box('save').addEventListener('click',()=>{const ws=drawable();if(!ws.length)return;const a=el('a',{download:ws.join('-').replace(/[^\p{L}\p{N}_-]/gu,'')+'.png',href:card(ws).toDataURL('image/png')});D.body.append(a);a.click();a.remove()});
 const start=()=>{box('wait').remove();stage.append(surface,ground,side);build();draw();below();look();if(innerWidth>760&&matchMedia('(pointer:fine)').matches)inputs[0].focus({preventScroll:true})};
-addEventListener('hashchange',()=>{if(location.hash!==hash()){fromHash();F.forEach(w=>bad.delete(w));cutI=null;build();go(true);scrollTo({top:0})}});
+addEventListener('hashchange',()=>{known=location.hash;if(known!==hash()){fromHash();F.forEach(w=>bad.delete(w));cutI=null;build();go(true);scrollTo({top:0})}});
 function depth(){const narrow=innerWidth<=760,h=Math.round(narrow?Math.max(420,Math.min(560,innerHeight*.62)):Math.max(460,innerHeight-ground.getBoundingClientRect().top-scrollY));if(h===deep)return false;deep=h;ground.style.setProperty('--depth',h+'px');return true}
 /* the network is back: what did not come is asked for again */
 addEventListener('online',()=>{if(bad.size){bad.clear();go(true)}if(lost){lost=false;look()}});
