@@ -19,6 +19,7 @@ def read(until, most=20):
 for key in ["\n"] * 3: read(b"the next one"); os.write(fd, key.encode())
 read(b"now you"); os.write(fd, b"\n"); read(b"$ grepback ")
 for line in ["donwload\n", "`touch %s` $(id) *\n" % trap, "raise ValueError(\n", "\n"]: os.write(fd, line.encode()); read(b"$ grepback " if line != "\n" else b"someWord")
+read(b"nothing says this", 5)  # to its end: the tour can only end when somebody has read its last letters
 os.waitpid(pid, 0)
 text = " ".join(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out.decode("utf-8", "replace")).split())
 want = ["Gone 3 May 2026, 526 to 0", "Gone with 8a28e38", "No date: it is becoming more", "Here for the first time: 407 words", "donwload was here for", "raise ValueError("]

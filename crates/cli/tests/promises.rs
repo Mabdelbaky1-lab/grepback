@@ -427,6 +427,22 @@ fn a_page_holds_no_password() {
             assert!(!text.contains(word), "{a:?} shows {word}:\n{text}");
         }
         let _ = std::fs::remove_dir_all(dir);
+        // Also when it stands only in a test, and when the line around it is another one today.
+        for (k, now) in [secret, word].into_iter().enumerate() {
+            let dir = small(&format!("password-{n}-{k}"), "word\n");
+            let name = ["tests/login.txt", "b"][k];
+            std::fs::create_dir(dir.join("tests")).unwrap();
+            for text in [secret, now, &format!("{now} more")] {
+                std::fs::write(dir.join(name), format!("{text}\n")).unwrap();
+                git(&dir, &["add", "-A"]);
+                git(&dir, &["commit", "-q", "--allow-empty", "-m", "login"]);
+            }
+            for a in [&["--new", "9y", "--all"][..], &["--new", "9y", "--all", "--json"], &["--new", "9y"]] {
+                let (_, text) = grepback(&dir, a);
+                assert!(!text.contains(word), "{a:?} shows {word} from {name}:\n{text}");
+            }
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }
 

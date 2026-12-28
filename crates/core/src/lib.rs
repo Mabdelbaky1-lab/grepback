@@ -65,11 +65,6 @@ impl From<grepback_git::Error> for Error {
     }
 }
 
-/// For a part of the plan that has a name and a form already, but no code.
-pub fn not_yet<T>(what: &str) -> Result<T, Error> {
-    Err(Error::Question(format!("{what} is not built yet")))
-}
-
 /// How far the work is, and how many threads may help. Somebody else can look at it while the work goes on.
 pub struct Progress {
     pub threads: usize,

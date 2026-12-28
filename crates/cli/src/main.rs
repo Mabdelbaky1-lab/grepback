@@ -60,7 +60,6 @@ fn main() -> ExitCode {
     ExitCode::from(code)
 }
 
-/// Opens the list. While it is made, one line shows how far it is, but only for a person.
 /// A variable of the surroundings.
 fn set(name: &str) -> Option<String> {
     std::env::var_os(name).map(|v| v.to_string_lossy().into_owned())
@@ -77,7 +76,20 @@ fn open(a: &Args, p: &Progress) -> Result<List, Error> {
         place: a.place.clone(),
         way: None,
     };
-    let dir = a.dir.as_deref().unwrap_or(Path::new("."));
+    List::open(a.dir.as_deref().unwrap_or(Path::new(".")), &wish, p)
+}
+
+/// Answers. When it takes longer, one line shows how far it is, but only for a person: a first question makes the list, and
+/// "never" in a large project needs a second or more for each word.
+fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
+    let p = a.threads.map_or_else(Progress::default, Progress::new);
+    /// Also after a panic, or the line would wait for ever.
+    struct End<'a>(&'a AtomicBool);
+    impl Drop for End<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
     let done = AtomicBool::new(false);
     std::thread::scope(|s| {
         // Only where a line can be taken back.
@@ -88,7 +100,7 @@ fn open(a: &Args, p: &Progress) -> Result<List, Error> {
                     if done.load(Ordering::Relaxed) {
                         break;
                     }
-                    // Most lists are ready before anybody could read this.
+                    // Most answers are ready before anybody could read this.
                     if k > 15 {
                         let (stage, part, all) = p.now();
                         eprint!("\r\x1b[2K{stage} {}%", 100 * part / all.max(1));
@@ -101,14 +113,12 @@ fn open(a: &Args, p: &Progress) -> Result<List, Error> {
                 }
             });
         }
-        let l = List::open(dir, &wish, p);
-        done.store(true, Ordering::Relaxed);
-        l
+        let _end = End(&done);
+        reply(a, &p, out)
     })
 }
 
-fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
-    let p = a.threads.map_or_else(Progress::default, Progress::new);
+fn reply(a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error> {
     let (window, windows) = (std::io::stdout().is_terminal(), cfg!(windows));
     let wanted = !a.no_color && !a.ascii && std::env::var_os("NO_COLOR").is_none();
     let paint = Paint {
@@ -129,37 +139,37 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
     if a.command == "forget" {
         return forget(a, out);
     }
-    let l = open(a, &p)?;
+    let l = open(a, p)?;
     // "ok, 0 now" about a folder that never was would be a trap for a build.
     if !l.only.is_empty() && l.left().is_empty() && l.pieces.iter().all(|p| p.0.blocks() == 0) {
         return Err(Error::Question(format!("--only {}: no file of this history lies there", l.only.join(", "))));
     }
     let dates = l.dates();
-    let find = |w: &String| l.find(w, a.how, &p);
+    let find = |w: &String| l.find(w, a.how, p);
     match a.command {
         "" => {
             let found = a.words.iter().map(find).collect::<Result<Vec<_>, _>>()?;
             if a.json {
-                let beside = found.iter().map(|f| beside(&l, a, f, &p)).collect::<Result<Vec<_>, _>>()?;
+                let beside = found.iter().map(|f| beside(&l, a, f, p)).collect::<Result<Vec<_>, _>>()?;
                 *out = answer::curves(&l, &dates, &found, &beside, a.points.unwrap_or(60)) + "\n";
             } else {
                 need(1..=3, "a picture holds three words at most. --json takes more")?;
-                life(&l, a, &dates, &found, &p, &paint, out)?;
+                life(&l, a, &dates, &found, p, &paint, out)?;
             }
             // Like grep: 1 when nothing was found.
             Ok(found.iter().all(|f| f.hits.is_empty()) as u8)
         }
         "why" => {
             need(1..=1, "--why needs one word: grepback WORD --why")?;
-            why(&l, a, &p, &paint, out)
+            why(&l, a, p, &paint, out)
         }
         "was" => {
             need(1..=20, "--was needs a word: grepback WORD --was")?;
-            was::was(&l, a, &p, out)
+            was::was(&l, a, p, out)
         }
         "commits" => {
             need(1..=1, "--commits needs one word or piece of text: grepback WORD --commits")?;
-            let all = l.commits(&Needle::like(&a.words[0], a.how), &p)?;
+            let all = l.commits(&Needle::like(&a.words[0], a.how), p)?;
             if a.json {
                 *out = answer::commits(&l, &a.words[0], &all) + "\n";
             } else {
@@ -179,18 +189,18 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
                 *out =
                     answer::pace(&l, &found[0], Some(&found[1]), &ask::pace(&dates, &found[0].hits, day::now())) + "\n";
             } else {
-                finish(&l, a, &dates, &found, &p, &paint, out)?;
+                finish(&l, a, &dates, &found, p, &paint, out)?;
             }
             Ok(found[0].hits.is_empty() as u8)
         }
         "new" => {
             need(0..=0, "--new takes no word, only a time or a version: grepback --new 2w")?;
-            news(&l, &dates, a, &p, &paint, out)
+            news(&l, &dates, a, p, &paint, out)
         }
         "check" => {
             need(1..=100, "--at-most and --base need a word: grepback OLD --at-most 0")?;
             let base = a.base.as_deref();
-            let all = a.words.iter().map(|w| l.check(w, a.how, base, a.at_most, &p)).collect::<Result<Vec<_>, _>>()?;
+            let all = a.words.iter().map(|w| l.check(w, a.how, base, a.at_most, p)).collect::<Result<Vec<_>, _>>()?;
             if a.json {
                 *out = answer::check(&l, &all) + "\n";
             } else {
@@ -220,7 +230,7 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
             }
             Ok(!all.iter().all(|c| c.ok()) as u8)
         }
-        "page" => page(&l, a, &p, out),
+        "page" => page(&l, a, p, out),
         "left" => {
             if a.json {
                 *out = answer::left_out(&l) + "\n";
@@ -277,7 +287,7 @@ fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
                     return Err(Error::Question(format!("there is no step {step}")));
                 }
                 *out += &format!("step {step} {}\n", l.id(step as usize).hex(l.repo.kind));
-                for (w, n) in l.counts(step, &p)? {
+                for (w, n) in l.counts(step, p)? {
                     *out += &format!("{n} {w}\n");
                 }
             }
@@ -827,6 +837,8 @@ fn news(l: &List, dates: &[i64], a: &Args, p: &Progress, paint: &Paint, out: &mu
             _ => all = true,
         }
     }
+    // Those that stood as a password in any file and any version, not only in the files read above.
+    people.hidden.extend(l.secret_words(p)?.iter().map(|w| String::from_utf8_lossy(w).into_owned()));
     let before = new.len();
     new.retain(|n| n.now > 5 || !people.hidden.contains(&n.word));
     gone.retain(|n| n.before > 5 || !people.hidden.contains(&n.word));

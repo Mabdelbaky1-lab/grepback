@@ -82,7 +82,7 @@ grepback getUser --base origin/main
 ## Good to know
 
 - **The check judges each state by itself.** The picture leaves a file out for its whole stay when it was once too large or had a very long line. The check does not: it asks only what the files are like now. So its number can be higher than that of the picture. The command that `--to` shows already holds the number of the check.
-- **The name in your build file counts, too.** It stands in a file of the project like everywhere else. Add one, or ask with `--not .github`.
+- **The name in your build file counts, too.** It stands in a file of the project like everywhere else, so `at-most` must count it as well. On the command line you can leave that folder out: `--not .github`. With `base` you need not think of it.
 - Files that are not counted (lock files, copies of other projects) are named below the answer, with number and path, when the word stands there.
 - `-i` ignores upper and lower case, `-p` also finds parts of names (`User` in `getUser`), `-s` finds all words with this start. In the action: `compare: any-case`, `part` or `start`.
 - `--json` gives the same as fields, for your own script.
