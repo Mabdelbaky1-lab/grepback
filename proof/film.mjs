@@ -26,7 +26,7 @@ for (const lang of ['en', 'ar']) {
   await c('Page.navigate', { url: 'about:blank' }); await sleep(50); await c('Page.navigate', { url: pathToFileURL(path.resolve(file)).href + '?lang=' + lang + '#w=Boston' });
   for (let k = 0; k < 100 && !await js("document.documentElement.dataset.ready==='2'"); k++) await sleep(50);
   // The line below the picture belongs to the film, not to the page.
-  await js(`(()=>{const e=document.createElement('div');e.id='film';e.style.cssText='position:fixed;z-index:99;inset:auto 0 0 0;height:${BAR}px;display:flex;align-items:center;justify-content:center;background:#2b1c47;color:#f7e9b9;font-size:27px;font-weight:700';document.body.append(e);document.body.style.paddingBottom='${BAR}px'})()`);
+  await js(`(()=>{const e=document.createElement('div');e.id='film';e.style.cssText='position:fixed;z-index:99;inset:auto 0 0 0;height:${BAR}px;display:flex;align-items:center;justify-content:center;background:#2b1c47;color:#f7e9b9;font-size:28px;font-weight:700';document.body.append(e);document.body.style.paddingBottom='${BAR}px'})()`);
   // The whole shape has to fit above that line, so the layers are a little flatter than on a normal screen,
   // and they do not move when the sentence beside the word gets longer.
   await js(`(()=>{const e=document.createElement('style');e.textContent='.stage{grid-template-rows:'+(${TOP}-document.getElementById('stage').getBoundingClientRect().top)+'px auto!important}.ground{height:${H - BAR - TOP}px!important;min-height:0!important}';document.head.append(e);dispatchEvent(new Event('resize'))})()`);
