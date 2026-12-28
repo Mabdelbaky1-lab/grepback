@@ -2,12 +2,20 @@
   "about": [
     "The projects of the ready pages, in the order of the first page. site/make.mjs reads this file.",
     "on: false waits. looked_at: the day on which a finished page was read from top to bottom, above all for names of people; without it a page is made but never published.",
-    "every: \"month\" for a page that is made anew only on the first Monday of a month. least: words that never stood there so often at the same time are left out, and the page says so; without it every word stays.",
+    "every: \"month\" for a page that is made anew only when it is four weeks old. note: a sentence in both languages that stands above the picture. least: words that never stood there so often at the same time are left out, and the page says so; without it every word stays.",
     "start: the words with which the page opens. words: more small pages with a picture of their own for links, one entry each.",
     "not: paths that are not counted. They are named on the page. Lists of people first (also .github: it names accounts), then translations and copies of other projects.",
-    "The sentences stand in samples/NAME.tsv: words, tab, English, tab, Arabic. {n} is the highest number of the first word, {u} the same as '12 times'. A sentence says nothing that the numbers could prove wrong."
+    "The sentences stand in samples/NAME.tsv: words, tab, English, tab, Arabic. {n} is the highest number of the first word, {u} the same as '12 times', {most} the sentence 'At most 12 times.', or 'Now 12 times, the most so far.' A sentence says nothing that the numbers could prove wrong."
   ],
   "projects": [
+    {
+      "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": true, "looked_at": null,
+      "every": "month",
+      "note": { "en": "Linux is from 1991. Its history in Git begins in April 2005.", "ar": "بدأ Linux عام 1991، أما سجله في Git فيبدأ في أبريل 2005." },
+      "start": ["strncpy", "strscpy"],
+      "not": ["CREDITS", "MAINTAINERS", ".mailmap", "Documentation/process/kernel-enforcement-statement.rst", "Documentation/usb/CREDITS", "Documentation/isdn/CREDITS", "Documentation/isdn/credits.rst", "Documentation/dvb/contributors.txt", "Documentation/media/dvb-drivers/contributors.rst", "Documentation/driver-api/media/drivers/contributors.rst", "Documentation/video4linux/bttv/CONTRIBUTORS", "Documentation/video4linux/bttv/THANKS", "Documentation/filesystems/cifs/AUTHORS", "Documentation/admin-guide/cifs/authors.rst", "Documentation/fb/cyblafb/credits", "fs/cifs/AUTHORS", "tools/perf/CREDITS", "tools/usb/usbip/AUTHORS", "arch/arm26/ACKNOWLEDGEMENTS", "drivers/staging/rtl8192su/authors", "drivers/staging/rtl8192u/authors", "drivers/staging/tidspbridge/Documentation/CONTRIBUTORS", "drivers/staging/unisys/MAINTAINERS", "drivers/staging/usbip/userspace/AUTHORS", "Documentation/process/embargoed-hardware-issues.rst", "tools/power/cpupower/po", "Documentation/translations", "Documentation/ja_JP", "Documentation/ko_KR", "Documentation/zh_CN", "firmware", "lib/zstd", "scripts/dtc", "rust/alloc", "rust/proc-macro2", "rust/quote", "rust/syn", "rust/zerocopy", "rust/zerocopy-derive"],
+      "words": ["printk", "x86_64 arm64 riscv", "kmalloc", "epoll io_uring", "init_timer timer_setup", "blacklist denylist", "semaphore mutex", "devfs", "reiserfs", "CONFIG_EXPERIMENTAL", "SPDX", "sched_ext", "jiffies", "XXX", "coffee"]
+    },
     {
       "name": "git", "title": "Git", "url": "https://github.com/git/git", "licence": "GPL-2.0-only", "on": true, "looked_at": "2026-12-28",
       "start": ["sha1", "oid"],
@@ -21,20 +29,13 @@
       "words": ["python_2_unicode_compatible", "HttpResponse", "TODO", "XXX", "sqlite3", "Oracle", "mysql", "Jython", "lambda", "asgiref"]
     },
     {
-      "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": false, "looked_at": null,
-      "start": ["componentWillMount", "useEffect"],
-      "not": ["AUTHORS", "MAINTAINERS", ".mailmap", ".github", "scripts/authors", "docs", "fixtures"],
+      "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": true, "looked_at": null,
+      "start": ["componentDidMount", "useEffect"],
+      "not": ["AUTHORS", "MAINTAINERS", ".mailmap", ".github", "scripts/authors", "CHANGELOG.md", "CHANGELOG-canary.md", "compiler/CHANGELOG.md", "packages/eslint-plugin-react-hooks/CHANGELOG.md", "packages/react-devtools/CHANGELOG.md", "docs", "fixtures"],
       "words": ["useState", "useFormState useActionState", "Fiber", "Suspense", "hooks", "compiler", "act", "legacy", "class", "jest", "useMemo", "Relay"]
     },
     {
-      "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": false, "looked_at": null,
-      "every": "month",
-      "start": ["strncpy", "strscpy"],
-      "not": ["CREDITS", "MAINTAINERS", ".mailmap", "Documentation/process/kernel-enforcement-statement.rst", "Documentation/usb/CREDITS", "Documentation/isdn/CREDITS", "Documentation/isdn/credits.rst", "Documentation/dvb/contributors.txt", "Documentation/media/dvb-drivers/contributors.rst", "Documentation/driver-api/media/drivers/contributors.rst", "Documentation/video4linux/bttv/CONTRIBUTORS", "Documentation/video4linux/bttv/THANKS", "Documentation/filesystems/cifs/AUTHORS", "Documentation/admin-guide/cifs/authors.rst", "Documentation/fb/cyblafb/credits", "fs/cifs/AUTHORS", "tools/perf/CREDITS", "tools/usb/usbip/AUTHORS", "arch/arm26/ACKNOWLEDGEMENTS", "drivers/staging/rtl8192su/authors", "drivers/staging/rtl8192u/authors", "drivers/staging/tidspbridge/Documentation/CONTRIBUTORS", "drivers/staging/unisys/MAINTAINERS", "drivers/staging/usbip/userspace/AUTHORS", "Documentation/process/embargoed-hardware-issues.rst", "tools/power/cpupower/po", "Documentation/translations", "Documentation/ja_JP", "Documentation/ko_KR", "Documentation/zh_CN", "firmware", "lib/zstd", "scripts/dtc", "rust/alloc", "rust/proc-macro2", "rust/quote", "rust/syn", "rust/zerocopy", "rust/zerocopy-derive"],
-      "words": ["printk", "x86_64 arm64 riscv", "kmalloc", "ext4 btrfs", "epoll io_uring", "init_timer timer_setup", "blacklist denylist", "semaphore mutex", "devfs", "reiserfs", "CONFIG_EXPERIMENTAL", "SPDX", "sched_ext", "jiffies", "XXX", "coffee"]
-    },
-    {
-      "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": false, "looked_at": null,
+      "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": true, "looked_at": null,
       "start": ["distutils"],
       "not": ["Misc/ACKS", "Doc/ACKS", "Doc/ACKS.txt", "Tools/compiler/ACKS", "Lib/idlelib/CREDITS.txt", "Mac/PythonLauncher/English.lproj/Credits.rtf", "Misc/maintainers.rst", ".mailmap", ".github", "Lib/ensurepip/_bundled", "Modules/expat", "Modules/zlib", "Modules/_ctypes/libffi", "Modules/_ctypes/libffi_msvc", "Modules/_ctypes/libffi_osx", "Modules/_ctypes/libffi_arm_wince", "Modules/_decimal/libmpdec", "Modules/_hacl", "Modules/_blake2/impl", "Modules/_sha3/kcp", "Objects/mimalloc", "Include/internal/mimalloc"],
       "words": ["asyncio", "spam", "imp importlib", "cPickle pickle", "pip", "dataclass", "pathlib", "lambda", "match", "telnetlib", "turtle", "nogil"]

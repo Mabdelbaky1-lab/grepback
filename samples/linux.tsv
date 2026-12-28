@@ -1,21 +1,22 @@
 strncpy strscpy	A risky way to copy a text, and the one that took over. In June 2026 the kernel removed the first, but the word lives on in its tools.	طريقة خطرة لنسخ نص، والطريقة التي حلّت محلها. حُذفت الأولى من النواة في يونيو 2026، وبقيت الكلمة في أدواتها.
-strlcpy	For years the better strncpy, and in January 2024 removed from the kernel, too. At most {u}.	ظلت سنوات البديل الأفضل لـ strncpy، ثم حُذفت هي أيضًا من النواة في يناير 2024. الذروة: {u}.
-Rust unsafe	The second language beside C, and the word that it asks for where the compiler cannot check.	اللغة الثانية إلى جانب C، والكلمة التي تطلبها حيث لا يستطيع المترجم أن يتحقق.
-kzalloc kzalloc_obj	Two ways to ask for empty memory. In February 2026 one change turned more than ten thousand of the first into the second.	طريقتان لطلب ذاكرة فارغة. وفي فبراير 2026 حوّل تغيير واحد أكثر من عشرة آلاف من الأولى إلى الثانية.
+strlcpy	For years many used it instead of strncpy. In January 2024 the kernel removed it, too. {most}	استخدمها كثيرون سنوات بدلًا من strncpy، ثم حُذفت هي أيضًا من النواة في يناير 2024. {most}
+Rust unsafe	The second language beside C, in the kernel since October 2022, and the word that it asks for where the compiler cannot check.	اللغة الثانية إلى جانب C، وهي في النواة منذ أكتوبر 2022، والكلمة التي تطلبها حيث لا يستطيع المترجم أن يتحقق.
+kzalloc kzalloc_obj	Two ways to ask for memory filled with zeros. In February 2026 one change turned more than ten thousand of the first into the second.	طريقتان لطلب ذاكرة مملوءة بالأصفار. وفي فبراير 2026 حوّل تغيير واحد أكثر من عشرة آلاف من الأولى إلى الثانية.
 mn10300 tilegx	Two families of processors. One change in April 2018 took out both, and others with them.	عائلتان من المعالجات. أخرجهما تغيير واحد في أبريل 2018، ومعهما عائلات أخرى.
-ia64	Itanium was meant to be the processor of the future. Linux let it go in November 2023. At most {u}.	كان يُنتظر من Itanium أن يكون معالج المستقبل، وتخلّى عنه Linux في نوفمبر 2023. الذروة: {u}.
-ax25	The network of radio amateurs. It left the kernel in April 2026. At most {u}.	شبكة هواة اللاسلكي. خرجت من النواة في أبريل 2026. الذروة: {u}.
-bcachefs	A file system that stayed in the kernel for less than two years. At most {u}.	نظام ملفات بقي في النواة أقل من سنتين. الذروة: {u}.
+ia64	Itanium was meant to be the processor of the future. Linux let it go in November 2023. {most}	كان يُنتظر من Itanium أن يكون معالج المستقبل، وتخلّى عنه Linux في نوفمبر 2023. {most}
+ax25	The network of radio amateurs. It left the kernel in April 2026. {most}	شبكة هواة اللاسلكي. خرجت من النواة في أبريل 2026. {most}
+bcachefs	A file system that stayed in the kernel for less than two years. {most}	نظام ملفات بقي في النواة أقل من سنتين. {most}
 page folio	Memory in pieces: the old word, and the one that came in November 2021.	الذاكرة مقسّمة إلى قطع: الكلمة القديمة، والكلمة التي جاءت في نوفمبر 2021.
-lock_kernel	The big lock. Whoever held it made all the others wait. At most {u}.	القفل الكبير. من أمسكه جعل الآخرين كلهم ينتظرون. الذروة: {u}.
+lock_kernel	The big kernel lock. For years, one lock for many things that had nothing to do with each other. {most}	القفل الكبير في النواة: قفل واحد ظل سنوات يحرس أشياء كثيرة لا علاقة بينها. {most}
 BUG_ON WARN_ON	Two answers to what can never happen: stop, or only complain.	ردّان على ما لا يمكن أن يحدث: التوقف، أو الاكتفاء بالشكوى.
 kzfree kfree_sensitive	Two names for one job: wipe the memory before giving it back.	اسمان لعمل واحد: مسح الذاكرة قبل إعادتها.
-__devinit	A mark on thousands of functions. Around the new year of 2013 nearly all of them went within a month. At most {u}.	علامة على آلاف الدوال، زالت كلها تقريبًا خلال شهر واحد مع بداية 2013. الذروة: {u}.
-Spectre Meltdown	Two holes in processors that the world heard of in January 2018.	ثغرتان في المعالجات سمع بهما العالم في يناير 2018.
+__devinit	A mark on thousands of functions. Around the new year of 2013 nearly all of them went within a month. {most}	علامة على آلاف الدوال، زالت كلها تقريبًا خلال شهر واحد مع بداية 2013. {most}
+Spectre Meltdown	Two holes in processors that the world heard of in January 2018. The first Spectre here, in 2013, was a laptop.	ثغرتان في المعالجات سمع بهما العالم في يناير 2018. أما أول Spectre هنا، عام 2013، فكان حاسوبًا محمولًا.
+ext4 btrfs	Two file systems, here since October 2006 and January 2009. Before that, ext4 meant other things.	نظاما ملفات: الأول هنا منذ أكتوبر 2006، والثاني منذ يناير 2009. وقبل ذلك كانت لكلمة ext4 معانٍ أخرى.
 BitKeeper git	The tool that kept Linux before Git, and Git itself.	الأداة التي حفظت شيفرة Linux قبل Git، ثم Git نفسه.
 whitelist allowlist	Two names for a list of what may pass.	اسمان لقائمة ما يُسمح بمروره.
-floppy	The disk that lives on in the picture for saving. At most {u}.	القرص الذي ما زال حيًّا في أيقونة الحفظ. الذروة: {u}.
-goto	The jump that teachers warn of. At most {u}.	القفزة التي يحذّر منها المعلمون. الذروة: {u}.
-dragons	Here be dragons: a warning from old maps, now in comments. At most {u}.	«هنا تعيش التنانين»: تحذير من الخرائط القديمة، صار في تعليقات الشيفرة. الذروة: {u}.
-penguin	The animal of Linux. At most {u}.	الحيوان الذي يرمز إلى Linux. الذروة: {u}.
+floppy	The disk that lives on in the picture for saving. {most}	القرص الذي ما زال حيًّا في أيقونة الحفظ. {most}
+goto	The jump that teachers warn of. {most}	القفزة التي يحذّر منها المعلمون. {most}
+dragons	Here be dragons: what old maps are said to have warned of, now in comments. {most}	«هنا تعيش التنانين»: تحذير يُنسب إلى الخرائط القديمة، صار في تعليقات الشيفرة. {most}
+penguin	The animal of Linux. {most}	الحيوان الذي يرمز إلى Linux. {most}
 TODO FIXME	Two ways to write: not finished yet.	طريقتان لقول: لم يكتمل بعد.

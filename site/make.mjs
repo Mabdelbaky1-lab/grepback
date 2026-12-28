@@ -33,7 +33,7 @@ const t = (lang, key, o = {}) => { const s = T[lang][key] ?? stop('there is no t
 const own = s => `<bdi>${html(s)}</bdi>`, plain = (lang, s) => lang === 'ar' ? `\u2068${s}\u2069` : s;
 const loc = { en: 'en-GB', ar: 'ar-SA-u-ca-gregory-nu-latn' };
 const day = (lang, d, o = { day: 'numeric', month: 'long', year: 'numeric' }) => new Intl.DateTimeFormat(loc[lang], { ...o, timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-const count = (lang, n) => t(lang, 'ch.' + new Intl.PluralRules(lang).select(n), { n: new Intl.NumberFormat(loc[lang]).format(n) });
+const count = (lang, n, all) => { const f = x => new Intl.NumberFormat(loc[lang]).format(x), one = t(lang, 'ch.' + new Intl.PluralRules(lang).select(n), { n: f(n) }); return all ? t(lang, 'facts.all', { n: one, all: f(all) }) : one };
 const other = { en: 'ar', ar: 'en' }, below = { en: '', ar: 'ar/' }, dir = { en: 'ltr', ar: 'rtl' };
 /** What a link to a page shows in other programs. */
 const tags = (lang, { title, text, page, picture, alt }) => `<link rel="canonical" href="${html(page[lang])}"><link rel="alternate" hreflang="en" href="${html(page.en)}"><link rel="alternate" hreflang="ar" href="${html(page.ar)}">
@@ -77,6 +77,11 @@ async function page(p, pages) {
   step('the words with a story against git', () => run('python3', ['-I', at('proof/against_git.py'), program, git, '--steps', '8', '--tip', head.tip, ...not, '--grep', ...there]));
   fs.rmSync(one);
   const nothing = p.not.filter(x => !head.left.some(l => l[1] === 'asked' && l[0].replace(/\/$/, '') === x)); if (nothing.length) say(`${p.title}: these paths of "not" name nothing: ${nothing.join(', ')}`);
+  // What stands in the lists of the page and is also a part of the name of an author, in small letters. Many such words are ordinary ones, so
+  // somebody reads this line before the page is published.
+  const parts = new Set(execFileSync('git', ['-C', git, 'log', '--format=%an', head.tip], { maxBuffer: 2 ** 30 }).toString().toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 2));
+  const listed = new Set([...head.start, ...tales.flatMap(l => split(l[0])), ...p.words.flatMap(split), ...head.since.flatMap(x => [...x[2], ...x[4]].map(y => y[0]))]);
+  say(`${p.title}: ${listed.size} words stand in its lists. Also a part of an author's name: ${[...listed].filter(w => parts.has(w.toLowerCase())).join(', ') || 'none'}`);
   // Small pages: the words of the start, of the sentences, and more.
   const small = new Map(); for (const l of [head.start.join(' '), ...head.tales.map(x => x.w.join(' ')), ...p.words]) { const ws = split(l); if (!known(ws)) continue; let s = ws.join('-'); while ([...small.keys()].some(k => k.toLowerCase() === s.toLowerCase() && small.get(k).join() !== ws.join())) s += '-2'; small.set(s, ws) }
   const server = await serve(work), c = await chrome(), made_ = [];
@@ -99,13 +104,13 @@ async function page(p, pages) {
       }
       if (c.faults().length) stop('errors in the page: ' + c.faults().join(' '));
       // The large page itself, when somebody sends a link to it.
-      const f = path.join(made, below[lang], 'index.html'), text = fs.readFileSync(f, 'utf8'), first = [...small.keys()][0]; if (text.split('</title>').length !== 2) stop('the page has another form than expected');
+      const notice = '<div id="notice">', f = path.join(made, below[lang], 'index.html'), text = fs.readFileSync(f, 'utf8'), first = [...small.keys()][0]; if (text.split('</title>').length !== 2 || text.split(notice).length !== 2) stop('the page has another form than expected');
       const o = { title: t(lang, 'page.title', { p: plain(lang, p.title) }), text: t(lang, 'lead'), page: { en: `${address}${p.name}/`, ar: `${address}${p.name}/ar/` }, picture: `${address}${p.name}/${below[lang]}w/${encodeURIComponent(first)}/card.png`, alt: first };
-      fs.writeFileSync(f, text.replace('</title>', () => '</title>\n' + tags(lang, o)));
+      fs.writeFileSync(f, text.replace('</title>', () => '</title>\n' + tags(lang, o)).replace(notice, () => notice + (p.note ? `<p class="dim public">${html(p.note[lang])}</p>` : '')));
     }
   } finally { await c.close(); server.close() }
   const files = Object.fromEntries(all(made).map(f => { const b = fs.readFileSync(path.join(made, f)); return [f, [b.length, sum(b)]] }));
-  put(path.join(made, 'files.json'), JSON.stringify({ name: p.name, title: p.title, url: p.url, made: new Date().toISOString().slice(0, 10), tip: head.tip, steps: head.steps, from: head.from, to: head.to, small: made_, files }) + '\n');
+  put(path.join(made, 'files.json'), JSON.stringify({ name: p.name, title: p.title, url: p.url, made: new Date().toISOString().slice(0, 10), tip: head.tip, steps: head.steps, all_changes: head.all_changes, from: head.from, to: head.to, small: made_, files }) + '\n');
   fs.mkdirSync(path.resolve(pages), { recursive: true }); fs.renameSync(made, done);
   const kb = Math.round(Object.values(files).reduce((n, f) => n + f[0], 0) / 1024), headKb = Math.round(files['head.json'][0] / 1024);
   say(`${p.title}: ${head.steps} changes, ${head.words} words, ${small.size} small pages in two languages, ${kb} KB, head.json ${headKb} KB. Its proof is right.`);
@@ -129,15 +134,17 @@ ${tags(lang, o)}
 const old_ = async (p, f, times = 3) => { // one file of the page that is on the web now. A network may fail once: then it is asked again
   try { const r = await fetch(`${last}${p.name}/${f.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(60000) }); if (r.ok) return Buffer.from(await r.arrayBuffer()); if (r.status < 500 || times < 2) return null } catch (e) { if (times < 2) throw e }
   await new Promise(r => setTimeout(r, 2000)); return old_(p, f, times - 1) };
-// A page with "every": "month" is made anew on the first Monday of a month, or when there is none on the web yet. In between the one that is there stays.
-const first = new Date().getUTCDate() <= 7, due = async p => p.every !== 'month' || first || !last || !await old_(p, 'files.json').catch(() => null);
+// A page with "every": "month" is made anew when the one on the web is four weeks old, or when there is none yet. So a month in which it fails
+// is made good on the next Monday. In between the one that is there stays. 27 days, because the last one can have been ready a day later.
+const old = made => (Date.now() - Date.parse(made)) / 864e5 >= 27 || !Date.parse(made);
+const due = async p => { if (p.every !== 'month' || !last) return true; const list = await old_(p, 'files.json').catch(() => null); return !list || old(JSON.parse(list).made) };
 async function keep(p, to) { // the page of last week, file by file, each one compared with its checksum
   const get = f => old_(p, f);
   const list = last && await get('files.json').catch(() => null); if (!list) return null;
-  const old = JSON.parse(list), names = Object.entries(old.files || {}); if (old.name !== p.name || names.some(([f]) => f.startsWith('/') || f.split('/').some(x => x === '..' || x === '') || f.includes('\\'))) stop('the page of last week has a list that is not allowed: ' + p.name);
+  const page = JSON.parse(list), names = Object.entries(page.files || {}); if (page.name !== p.name || names.some(([f]) => f.startsWith('/') || f.split('/').some(x => x === '..' || x === '') || f.includes('\\'))) stop('the page of last week has a list that is not allowed: ' + p.name);
   // Eight at a time: a large project has a thousand files.
   await Promise.all(Array.from({ length: 8 }, async () => { for (let x; x = names.pop();) { const [f, [size, hash]] = x, b = await get(f); if (!b || b.length !== size || sum(b) !== hash) stop(`the page of last week is not whole: ${p.name}/${f}`); put(path.join(to, f), b) } }));
-  put(path.join(to, 'files.json'), list); return old;
+  put(path.join(to, 'files.json'), list); return page;
 }
 async function site(pages, out, seen) {
   if (fs.existsSync(out) && fs.readdirSync(out).length) stop(out + ' is not empty');
@@ -149,7 +156,7 @@ async function site(pages, out, seen) {
       m = JSON.parse(fs.readFileSync(path.join(from, 'files.json'), 'utf8')); const mine = all(from).filter(f => f !== 'files.json');
       if (mine.join() !== Object.keys(m.files).sort().join() || mine.some(f => sum(fs.readFileSync(path.join(from, f))) !== m.files[f][1])) stop(`${p.name}: a file is not as it was when it was proved`);
       fs.cpSync(from, to, { recursive: true });
-    } else { m = await keep(p, to); say(m && p.every === 'month' && !first ? `${p.title}: made once a month. The page of ${m.made} stays.` : m ? `${p.title}: NEW PAGE FAILED. The page of ${m.made} stays.` : `${p.title}: NEW PAGE FAILED, and there is none of last week. It is left out.`) }
+    } else { m = await keep(p, to); say(m && p.every === 'month' && !old(m.made) ? `${p.title}: made every four weeks. The page of ${m.made} stays.` : m ? `${p.title}: NEW PAGE FAILED. The page of ${m.made} stays.` : `${p.title}: NEW PAGE FAILED, and there is none of last week. It is left out.`) }
     if (m) shown.push({ ...p, ...m, files: undefined });
   }
   if (!shown.length) stop('there is no page to show');
@@ -177,7 +184,7 @@ function home(lang, shown) {
   const row = (p, i) => { const first = p.small[0];
     return `<li><a class="picture" href="${to(p)}" tabindex="-1" aria-hidden="true"><picture><source media="(prefers-color-scheme:dark)" srcset="${to(p)}w/${encodeURIComponent(first.slug)}/dark.png"><img src="${to(p)}w/${encodeURIComponent(first.slug)}/card.png" width="1200" height="630" alt=""${i > 1 ? ' loading="lazy"' : ''}></picture></a>
 <div><h2><a href="${to(p)}">${own(p.title)}</a></h2>
-<p class="facts">${t(lang, day(lang, p.from, year) === day(lang, p.to, year) ? 'facts1' : 'facts', { n: count(lang, p.steps), a: day(lang, p.from, year), b: day(lang, p.to, year) })}</p>
+<p class="facts">${t(lang, day(lang, p.from, year) === day(lang, p.to, year) ? 'facts1' : 'facts', { n: count(lang, p.steps, p.all_changes), a: day(lang, p.from, year), b: day(lang, p.to, year) })}</p>
 <p class="open"><a href="${to(p)}">${t(lang, 'home.open', { p: own(p.title) })}</a></p>
 <p class="words"><span>${t(lang, 'home.for')}</span> ${p.small.slice(0, 6).map(s => `<a href="${to(p)}${html(query(s.words, s.dated))}">${s.words.map(own).join(' / ')}</a>`).join(' ')}</p>
 <p class="dim">${t(lang, 'home.day', { d: day(lang, p.made), c: `<a href="${html(p.url)}/commit/${html(p.tip)}"><bdi class="code">${html(p.tip.slice(0, 7))}</bdi></a>` })} ${t(lang, 'p.licence', { l: own(p.licence) })}</p></div></li>` };

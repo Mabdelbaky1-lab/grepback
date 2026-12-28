@@ -4,8 +4,8 @@
 # By hand it only makes the site and lays it down as "site-to-look-at", unless "publish" is chosen. Even then only the projects go out that
 # have a day in "looked_at" (site/projects.json): the owner has looked at each page once before anybody else sees it.
 # A run by hand that publishes nothing is a trial: it always ends green, and the last line of each job says RESULT ok or RESULT bad.
-# Every page is made on each Monday, one with "every": "month" only on the first Monday of a month. That is Linux: seven million words in a
-# thousand files that all get new names, 7 GB to fetch and half an hour of work, for curves of 21 years that a week does not change.
+# Every page is made on each Monday, one with "every": "month" only when the page on the web is four weeks old, so a Monday on which it fails is
+# made good on the next one. That is Linux: seven million words in a thousand files that all get new names, 7 GB to fetch and half an hour of work, for curves of 21 years that a week does not change.
 name: pages
 on:
   workflow_dispatch:

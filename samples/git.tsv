@@ -1,14 +1,14 @@
 sha1 oid	Two names for the number of an object. The old one stood here {u} at most.	اسمان لرقم الكائن. وبلغ القديم في ذروته {u}.
 sha1_to_hex oid_to_hex	One function takes the place of another. The old one stood here {u} at most.	دالة تحل محل دالة. وبلغت القديمة في ذروتها {u}.
 master main	Two names for the first branch. main is also a word of the language C.	اسمان للفرع الأول. وmain كلمة من لغة C أيضًا.
-stupid	Git calls itself the stupid content tracker. At most {u}.	يصف Git نفسه بأنه متتبع محتوى غبي. الذروة: {u}.
-goto	The jump that teachers warn of. At most {u}.	القفزة التي يحذّر منها المعلمون. الذروة: {u}.
-octopus	A merge of more than two branches at once. At most {u}.	دمج أكثر من فرعين دفعة واحدة. الذروة: {u}.
-cogito	Another program on top of Git, from its first years. At most {u}.	برنامج آخر بُني فوق Git في سنواته الأولى. الذروة: {u}.
+stupid	Git calls itself the stupid content tracker. {most}	يصف Git نفسه بأنه متتبع محتوى غبي. {most}
+goto	The jump that teachers warn of. {most}	القفزة التي يحذّر منها المعلمون. {most}
+octopus	A merge of more than two branches at once. {most}	دمج أكثر من فرعين دفعة واحدة. {most}
+cogito	Another program on top of Git, from its first years. {most}	برنامج آخر بُني فوق Git في سنواته الأولى. {most}
 perl python	Two languages for scripts, side by side.	لغتان لكتابة السكربتات، جنبًا إلى جنب.
 Rust rust	A second language beside C, as a name and as code.	لغة ثانية إلى جانب C، اسمًا وشيفرة.
-the_repository	One name for the project that is open. At most {u}.	اسم واحد للمستودع المفتوح. الذروة: {u}.
-strbuf	The project's own way to keep a text that grows. At most {u}.	طريقة المشروع نفسه لحفظ نص يكبر. الذروة: {u}.
+the_repository	One name for the project that is open. {most}	اسم واحد للمستودع المفتوح. {most}
+strbuf	The project's own way to keep a text that grows. {most}	طريقة المشروع نفسه لحفظ نص يكبر. {most}
 checkout switch	Two commands that take you to another branch. switch is also a word of the language C.	أمران ينقلانك إلى فرع آخر. وswitch كلمة من لغة C أيضًا.
 submodule worktree	A project inside a project, and one project in several folders.	مشروع داخل مشروع، ومشروع واحد في عدة مجلدات.
 porcelain plumbing	Git's own names for the commands for people and those for scripts.	اسمان يطلقهما Git على أوامر الناس وأوامر السكربتات.

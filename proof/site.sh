@@ -21,6 +21,17 @@ step "a project that fails keeps its page of last week" week "$@"
 broken() { rm -rf "${root:?}/lab/site-week"; mv "lab/site/$1/head.json" lab/head.keep; echo x | cat lab/head.keep - > "lab/site/$1/head.json"
   LAST=http://127.0.0.1:8437/ make site lab/made-week lab/site-week; local code=$?; mv lab/head.keep "lab/site/$1/head.json"; [ $code = 1 ]; }
 step "a page of last week that is not whole is refused" broken "$1"
+# A page that is made once a month: not when the one on the web is 26 days old, but with 27 days, and when there is none.
+month() { local name=$1 f=lab/site/$1/files.json code=0; cp "$f" lab/files.keep
+  node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync("site/trial.json"));j.projects.forEach(p=>p.every="month");fs.writeFileSync("lab/month.json",JSON.stringify(j))'
+  due() { PROJECTS=lab/month.json LAST=http://127.0.0.1:8437/ node site/make.mjs names --due "$name"; }
+  for days in 0 26 27 60 none; do
+    if [ $days = none ]; then rm "$f"; else node -e 'const fs=require("fs"),[f,d]=process.argv.slice(1),j=JSON.parse(fs.readFileSync("lab/files.keep"));j.made=new Date(Date.now()-d*864e5).toISOString().slice(0,10);fs.writeFileSync(f,JSON.stringify(j))' "$f" $days; fi
+    case $days in 0 | 26) want="[]" ;; *) want="[\"$name\"]" ;; esac
+    got=$(due); echo "$days days old: $got"; [ "$got" = "$want" ] || code=1
+  done
+  cp lab/files.keep "$f"; rm lab/files.keep lab/month.json; return $code; }
+step "a page that is made once a month is due after four weeks" month "$1"
 proved() { rm -rf "${root:?}/lab/site-week"; echo x >> "lab/made/$1/index.html"; make site lab/made lab/site-week; [ $? = 1 ]; }
 step "a file that changed after its proof is refused" proved "$1"
 kill $server; for d in lab/made lab/site-seen lab/site-week lab/made-week; do rm -rf "${root:?}/$d"; done
