@@ -10,8 +10,8 @@
     {
       "name": "git", "title": "Git", "url": "https://github.com/git/git", "licence": "GPL-2.0-only", "on": true, "looked_at": null,
       "start": ["sha1", "oid"],
-      "not": [".mailmap", "debian/changelog", "po", "git-gui/po", "gitk-git/po", "subprojects/gitk", "subprojects/git-gui", "sha1dc", "sha1collisiondetection", "compat/regex", "compat/nedmalloc", "compat/fnmatch", "compat/poll", "t/unit-tests/clar", "t/diff-lib"],
-      "words": ["strbuf_addf", "sha1_to_hex", "oid_to_hex", "unsigned", "size_t", "goto", "FIXME", "TODO", "NEEDSWORK", "bash", "tcl", "whitespace"]
+      "not": [".mailmap", "debian/changelog", "po", "git-gui/po", "gitk-git/po", "sha1dc", "sha1collisiondetection", "compat/regex", "compat/nedmalloc", "compat/fnmatch", "compat/poll", "t/unit-tests/clar", "t/diff-lib"],
+      "words": ["sha256", "reflog", "unsigned size_t", "strbuf_addf", "FIXME", "bash", "tcl", "whitespace", "dircache", "BitKeeper", "index", "merge"]
     },
     {
       "name": "django", "title": "Django", "url": "https://github.com/django/django", "licence": "BSD-3-Clause", "on": true, "looked_at": null,

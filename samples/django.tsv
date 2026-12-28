@@ -1,14 +1,14 @@
 ugettext gettext	Two names for one job: a text that can be translated.	اسمان لعمل واحد: نص تمكن ترجمته.
 url path	Two ways to write down an address of a page. Both are plain words, too.	طريقتان لكتابة عنوان صفحة. وهما كلمتان عاديتان أيضًا.
-six	The helper for two versions of Python at once. At most {u}.	الأداة التي جمعت بين إصدارين من Python. وردت {u} على الأكثر.
+six	The helper for two versions of Python at once. At most {u}.	الأداة التي جمعت بين إصدارين من Python. الذروة: {u}.
 master primary	Two names for the first database.	اسمان لقاعدة البيانات الأولى.
 slave replica	Two names for the copy of a database.	اسمان لنسخة قاعدة البيانات.
 async sync_to_async	Two words for work that does not wait.	كلمتان للعمل الذي لا ينتظر.
 force_text force_str	Two names for one job: make a text out of anything.	اسمان لعمل واحد: تحويل أي شيء إلى نص.
 smart_text smart_str	And two more names of the same family.	واسمان آخران من العائلة نفسها.
-jQuery	A helper for pages, used in the admin. At most {u}.	أداة للصفحات تستخدمها لوحة الإدارة. وردت {u} على الأكثر.
-pony	The unofficial animal of Django. At most {u}.	الحيوان غير الرسمي لمشروع Django. وردت {u} على الأكثر.
+jQuery	A helper for pages, used in the admin. At most {u}.	أداة للصفحات تستخدمها لوحة الإدارة. الذروة: {u}.
+pony	The unofficial animal of Django. At most {u}.	الحيوان غير الرسمي لمشروع Django. الذروة: {u}.
 whitelist allowlist	Two names for a list of what may pass.	اسمان لقائمة ما يُسمح بمروره.
 unittest pytest	Two tools for tests.	أداتان للاختبارات.
 newforms forms	The library for forms, under two names.	مكتبة النماذج باسمين.
-print	The oldest way to look for a mistake. At most {u}.	أقدم طريقة للبحث عن خطأ. وردت {u} على الأكثر.
+print	The oldest way to look for a mistake. At most {u}.	أقدم طريقة للبحث عن خطأ. الذروة: {u}.
