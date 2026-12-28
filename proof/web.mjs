@@ -34,7 +34,7 @@ await b.until("document.documentElement.dataset.ready==='2'", 12000); const afte
 await go(''); how = n => n[0] === 'w' ? { wait: 1200 } : {}; await click(field, 100); await type('isdigit', 0); await sleep(500);
 ok('it says calmly that the part is on its way', /Getting this part/.test(await story()) && await shapes() === 0, await story()); ok('the word stands in its field already', await js(field + '.value') === 'isdigit', 0); await shot('w3-on-its-way');
 await b.until("/^isdigit has been here/.test(document.getElementById('story').textContent)"); ok('then it is there', /^isdigit has been here since/.test(await story()) && await shapes() === 1, await story());
-how = () => ({}); await click(field, 100); await type('isdigits', 30); ok('a word of a part that is here: at once', /^isdigits came on/.test(await story()), await story());
+how = () => ({}); await click(field, 100); await type('isdigits', 30); ok('a word of a part that is here: at once', /^isdigits was first seen here on/.test(await story()), await story());
 await click(field, 100); await type('isdigi'); ok('half a word', /No whole word is written like that.*isdigit/.test(await story()), await story());
 await click(field, 100); await type('zebra'); ok('not there, and not "never"', /^zebra was not found/.test(await story()) && /side branches/.test(await side()), await side());
 await go('#w=isdigit&w=isdigits&gone='); ok('two words from the address', /No date: it is becoming more/.test(await story()), await story()); await shot('w4-pair');
@@ -50,7 +50,7 @@ await b.go(pathToFileURL(path.resolve(folder, 'index.html')).href); ok('opened f
 /* somebody in a hurry: buttons directly after the last key, back, load again */
 const said = r => b.until(`${r}.test(document.getElementById('story')?.textContent)&&document.documentElement.dataset.ready==='2'`), tap = x => js(x + '.click(),1');
 await go(''); await click(field, 60); await type('http', 0); await tap("document.getElementById('lang')"); ok('the other language directly after typing: the same word', await said('/^http موجودة منذ/'), await story());
-await click(field, 60); await type('https', 0); await tap("document.getElementById('lang')"); ok('and back directly after typing', await said('/^https came/'), await story());
+await click(field, 60); await type('https', 0); await tap("document.getElementById('lang')"); ok('and back directly after typing', await said('/^https was first seen/'), await story());
 await js("Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{window.copied_=x}}}),1"); await click(field, 60); await type('isdigit', 0); await tap("document.getElementById('copy')"); await sleep(60);
 ok('the link copied directly after typing holds the new word', /#w=isdigit$/.test(await js('window.copied_')), await js('window.copied_'));
 await said('/^isdigit has been here/'); await sleep(300); await tap("document.querySelector('#gone button')"); await sleep(400); { const w = await js(field + '.value'); ok('a word of a list', w !== 'isdigit' && (await js('location.hash')) === '#w=' + w, w) }

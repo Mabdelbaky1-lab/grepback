@@ -37,8 +37,8 @@ bdi.code{overflow-wrap:anywhere}
 .stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr)}
 .surface{position:relative;grid-area:1/1;min-height:var(--sky,186px)}
 /* before the words are here: the same heights and colours, so that nothing jumps when they come */
-.stage.n2,.stage.n3{--sky:232px}
-#wait .ground{height:max(460px,calc(100vh - 271px));background:linear-gradient(var(--top),var(--deep))}
+.stage.n2,.stage.n3{--sky:232px}.stage.told{--sky:226px}.stage.n2.told,.stage.n3.told{--sky:262px}
+#wait .ground{height:max(460px,calc(100vh - 85px - var(--sky,186px)));background:linear-gradient(var(--top),var(--deep))}
 #wait p{position:absolute;bottom:20px;inset-inline-start:58%;margin:0;color:var(--soft);font-size:21px;animation:late .4s .5s both}
 @keyframes late{from{opacity:0}}
 main:has(#wait) .tools,main:has(#wait) section{visibility:hidden}
@@ -66,6 +66,7 @@ main:has(#wait) .tools,main:has(#wait) section{visibility:hidden}
 .n2 .side,.n3 .side{align-self:start;padding-top:10px}
 .story{font-size:21px;line-height:1.45;margin:0;max-width:34em;text-wrap:pretty}
 .story+p{margin:8px 0 0;font-size:16px;color:var(--soft)}
+.side .told{margin:8px 0 0;font-size:18px;line-height:1.45;max-width:44em;color:var(--on);text-wrap:pretty}
 .row{display:flex;flex-wrap:wrap;gap:0 24px}
 .quiet{border:0;background:none;padding:6px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;cursor:pointer;font-size:17px}
 .quiet:hover{text-decoration-thickness:2px}

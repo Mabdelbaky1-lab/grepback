@@ -58,6 +58,8 @@ struct Form<'a> {
     arabic: String,
     notice: String,
     words: usize,
+    /// The first words have a sentence of their own, which needs room above the picture.
+    told: bool,
     data: String,
 }
 
@@ -105,7 +107,7 @@ fn fill(f: &Form) -> Vec<u8> {
             }
             "@TO@" => out += if arabic { "en" } else { "ar" },
             "@NOTICE@" => out += &f.notice,
-            "@COUNT@" => out += &f.words.clamp(1, 3).to_string(),
+            "@COUNT@" => out += &format!("{}{}", f.words.clamp(1, 3), if f.told { " told" } else { "" }),
             "@STYLE@" => out += &style,
             "@ICON@" => out += &base64(SIGN.as_bytes()),
             "@SIGN@" => out += &SIGN.replacen("<svg ", "<svg class=\"sign\" aria-hidden=\"true\" ", 1),
@@ -129,6 +131,11 @@ fn fill(f: &Form) -> Vec<u8> {
     done += rest;
     done += &out[head..];
     done.into_bytes()
+}
+
+/// `told` in `web/app.js`: of a sentence of its own the page shows above the picture what holds no number.
+fn shown_above(own: &(String, String)) -> bool {
+    own.0.split(". ").any(|s| !s.contains('{'))
 }
 
 /// The page for the web, in both languages: `index.html`, `ar/index.html` and the letters, with names that change with
@@ -156,6 +163,7 @@ pub fn web(o: &Options) -> Result<Vec<(String, Vec<u8>)>, Error> {
             arabic: format!("{base}{}", letters[1].0),
             notice,
             words: o.start.len(),
+            told: o.tales.iter().any(|t| t.words == o.start && t.own.as_ref().is_some_and(shown_above)),
             data: String::new(),
         })
     };
@@ -174,6 +182,7 @@ pub fn page(name: &str, data: &[u8]) -> Vec<u8> {
         arabic: font(ARABIC),
         notice: String::new(),
         words: 1,
+        told: false,
         data: format!("<script type=\"text/plain\" id=\"data\">{}</script>\n", base64(data)),
     })
 }
@@ -181,6 +190,7 @@ pub fn page(name: &str, data: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use grepback_core::story::Tale;
     fn options() -> Options {
         Options {
             name: "a<b>\"&".into(),
@@ -231,6 +241,20 @@ mod tests {
             // The notice and the licence stand in the page itself, before anything is loaded, and are no HTML.
             assert!(p.contains(&escape(&text(lang, "p.notice"))) && p.contains("LGPL-2.1 &lt;or later&gt;"));
             assert!(p.contains("class=\"stage n2\"") && p.contains("<title>a&lt;b&gt;"));
+        }
+        // Room for a sentence only when there is one for just these words.
+        let tale = |w: &[&str], s: &str| Tale {
+            words: w.iter().map(|w| w.to_string()).collect(),
+            key: String::new(),
+            own: Some((s.into(), s.into())),
+        };
+        for (w, s, yes) in [
+            (&["one", "two"][..], "Two words. {most}", true),
+            (&["one", "two"], "{most}", false),
+            (&["one"], "One word.", false),
+        ] {
+            let p = web(&Options { tales: vec![tale(w, s)], ..options() }).unwrap();
+            assert_eq!(String::from_utf8_lossy(&p[0].1).contains("class=\"stage n2 told\""), yes, "{w:?} {s}");
         }
         assert!(!String::from_utf8(web(&Options { public: false, ..options() }).unwrap()[0].1.clone())
             .unwrap()

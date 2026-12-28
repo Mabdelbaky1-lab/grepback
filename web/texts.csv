@@ -41,8 +41,8 @@ and,{a} and {b},{a} و{b},joins two lengths of time
 s.cut,"{w} was here for {dur}, at most {peak}. On {date} one change took out every one of them.",بقيت {w} هنا {dur}، وبلغت في ذروتها {peak}. ثم حذفها كلها تغيير واحد في {date}.,"story: gone, all at once"
 s.faded,"{w} was here for {dur}, at most {peak}. The last one went on {date}.",بقيت {w} هنا {dur}، وبلغت في ذروتها {peak}. واختفى آخر ورود لها في {date}.,"story: gone, bit by bit"
 s.once,"{w} was here one time only, for {dur}. It went on {date}.",وردت {w} هنا مرة واحدة فقط، وبقيت {dur}، ثم اختفت في {date}.,"story: one use, gone"
-s.onceh,{w} came on {date}. It is here one time only.,ظهرت {w} في {date}، وهي هنا مرة واحدة فقط.,"story: one use, still here"
-s.here,{w} came on {date}. In the newest change it is here {now}.,ظهرت {w} في {date}، وترد {now} في أحدث تغيير.,story: still here
+s.onceh,{w} was first seen here on {date}. It is here one time only.,وردت {w} هنا لأول مرة في {date}، وهي هنا مرة واحدة فقط.,"story: one use, still here"
+s.here,{w} was first seen here on {date}. In the newest change it is here {now}.,وردت {w} هنا لأول مرة في {date}، وترد {now} في أحدث تغيير.,story: still here
 s.first,"{w} has been here since the first change, {date}. In the newest change it is here {now}.",{w} موجودة منذ أول تغيير في {date}، وترد {now} في أحدث تغيير.,"story: still here, and in the very first change already. The project may be older than its history, so nobody knows when it came"
 s.firsth,"{w} has been here since the first change, {date}, one time only.",{w} موجودة منذ أول تغيير في {date}، وهي هنا مرة واحدة فقط.,"story: one use, in the very first change already"
 s.old,{w} is older than this copy. In the newest change it is here {now}.,الكلمة {w} أقدم من هذه النسخة، وترد {now} في أحدث تغيير.,"story: shallow copy, word was there from its first change"
@@ -75,8 +75,8 @@ h.none,No date: none of the {n} has gone since {date}.,لا يمكن تقدير 
 h.grew,No date: it is becoming more. Since {date} {a} went from {x} to {y}.,لا يمكن تقدير موعد: العدد في ازدياد. فمنذ {date} ارتفع عدد {a} من {x} إلى {y}.,when are we finished: the old name grows
 h.date,"{n} left. If it goes on as in the last 12 months, the last one goes between {from} and {to}.",المتبقي {n}. وإذا استمر الحال كما كان في آخر 12 شهرًا، فسيختفي آخرها بين {from} و{to}.,when are we finished: a careful date
 h.how,"The two dates come from the slowest and the fastest of the last four quarters. It is a calculation, not a promise.",حُسب التاريخان من أبطأ ربع وأسرع ربع في آخر أربعة أرباع سنوية. هذا تقدير وليس وعدًا.,when are we finished: small print
-n.came,Came,ظهرت,note at the shape
-n.first,From the start,منذ البداية,"note at the shape: in the very first change already"
+n.came,First seen,أول ورود,note at the shape
+n.first,From the start,منذ البداية,note at the shape: in the very first change already
 n.old,Already here,موجودة من قبل,"note at the shape, shallow copy"
 n.again,Came back,عادت,note at the shape
 n.left,Gone,اختفت,note at the shape
@@ -137,12 +137,12 @@ s.still,"{w} still stands {n} in files that are not counted, for example in {fil
 s.still0,"{w} still stands in files that are not counted, for example in {file}.",وما زالت {w} ترد في ملفات مستثناة، مثل {file}.,"story: the same without a number, because not all of these files could be read"
 s.maybe,Some files are not counted and could not be looked into. {w} may still stand there.,توجد ملفات مستثناة لم يمكن البحث فيها، وقد تكون {w} ما زالت فيها.,story: added to every word that is gone when nobody can say more
 s.nocopy,"{w} is not in this copy, which holds only the newest changes ({n}).",لا توجد {w} في هذه النسخة، فهي تتضمن أحدث التغييرات فقط ({n}).,"story: shallow copy, word not found"
-s.keys,"{w} looks like a key or a password. Such words are not in this page, so it cannot say whether it was here.",تشبه {w} مفتاحًا أو كلمة مرور. لا تتضمن هذه الصفحة كلمات كهذه، فلا يمكنها أن تقول هل وردت هنا.,story: a word that may have been hidden
+s.keys,"{w} looks like a key or a password. Such words are not in this page, so it cannot say whether it was here. The program can:",تشبه {w} مفتاحًا أو كلمة مرور. لا تتضمن هذه الصفحة كلمات كهذه، فلا يمكنها أن تقول هل وردت هنا. أما البرنامج فيمكنه ذلك:,story: a word that may have been hidden
 h.slow,No date: it does not get less steadily enough. In the last 12 months {a} went from {x} to {y}.,لا يمكن تقدير موعد: العدد لا ينقص بانتظام كافٍ. ففي آخر 12 شهرًا انخفض عدد {a} من {x} إلى {y}.,"when are we finished: it falls, but not in each quarter"
 h.old,"No date: this page ends on {date}, and it knows nothing after that day.",لا يمكن تقدير موعد: تنتهي بيانات هذه الصفحة في {date}، ولا تعرف ما حدث بعد ذلك.,when are we finished: the newest change is older than three months
 h.ago,One year earlier the same rule said: between {from} and {to}.,وقبل سنة كانت نتيجة الحساب نفسه: بين {from} و{to}.,when are we finished: how good the rule was
 last.came,New in the same change,جديد في التغيير نفسه,heading beside the last lines
-since.how,Sorted by the number of files. Words only in data and tests are not listed; typing them works.,الترتيب حسب عدد الملفات. الكلمات التي ترد في البيانات والاختبارات فقط لا تظهر هنا، لكن يمكنك كتابتها في الأعلى.,below the two lists
+since.how,Sorted by the number of files. The number beside a word that is gone tells how often it stood there just before the end. Words only in data and tests are not listed; typing them works.,الترتيب حسب عدد الملفات. والرقم بجانب الكلمة المختفية هو عدد مرات ورودها قبل اختفائها مباشرة. الكلمات التي ترد في البيانات والاختبارات فقط لا تظهر هنا، لكن يمكنك كتابتها في الأعلى.,below the two lists
 out.lock,lists of versions that a program writes,قوائم إصدارات يولّدها برنامج,reason
 out.copies,folders with copies of other projects,مجلدات فيها نسخ من مشاريع أخرى,reason
 out.minified,files that are minified or have a very long line,ملفات مصغّرة أو فيها سطر طويل جدًا,reason
@@ -163,3 +163,7 @@ wait.part,Getting this part of the words ...,جارٍ تحميل هذا الجز
 e.disk,"This page loads its words in parts, and a browser does not allow that from the disk. Put the folder on a web server, or make a page in one file:",تحمّل هذه الصفحة كلماتها على أجزاء، ولا يسمح المتصفح بذلك من القرص. ضع المجلد على خادم ويب، أو أنشئ صفحة في ملف واحد:,"a page for the web, opened from the disk; before a command"
 e.script,This page needs JavaScript to draw. It runs only on your computer.,تحتاج هذه الصفحة إلى JavaScript لعرض الرسم. وهو يعمل على جهازك فقط.,the browser runs no script
 t.change,Change,التغيير,"list, column of a public page, which shows no messages"
+facts.all,{n} on the main line ({all} in all),{n} على الخط الرئيسي ({all} إجمالًا),"page and first page, in the place of the number of changes: only the main line is drawn, and side branches have more"
+o.keys,words that stood as a password,كلمات وردت بوصفها كلمات مرور,what was not looked at: words with letters and digits that stood as a password somewhere are not in the page
+g.most,At most {u}.,الذروة: {u}.,story below a small shape: the place of {most} in a sentence of samples/NAME.tsv
+g.now,"Now {u}, the most so far.",والآن {u}، وهو أعلى عدد حتى اليوم.,"the same, when the highest number is that of the newest change"

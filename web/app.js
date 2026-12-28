@@ -214,15 +214,25 @@ const typed=w=>/^[\p{L}\p{N}_]+$/u.test(w)?w:w.includes("'")?'"'+w+'"':"'"+w+"'"
 /* the same signs on the screen, written in another way */
 const twins=x=>/^[\x00-\x7f]*$/.test(x)?[]:B.names().filter(w=>w!==x&&!/^[\x00-\x7f]*$/.test(w)&&w.normalize('NFC')===x.normalize('NFC'));
 const SIDES=C.some(c=>c[3]);
+/* The same rule as `is_secret` in crates/core/src/secret.rs: such a word is in no page. Other words can have stood as a password; those the
+   page does not know, so it names them among the things that it did not look at. */
+const KEYS=['AKIA','ASIA','AIza','ghp_','gho_','ghu_','ghs_','ghr_','github_pat_','glpat-','xoxb-','xoxp-','xoxa-','sk-','sk_live_','rk_live_','pk_live_','npm_','pypi-','eyJ','SG.','ya29.','sk_test_','rk_test_','pk_test_','whsec_','shpat_','dop_v1_','hf_','AGE-SECRET-KEY-'];
+function secret(w){if(KEYS.some(k=>w.startsWith(k)&&/^[\w.-]{12,}$/.test(w.slice(k.length)))&&/\d/.test(w))return true;
+ const n=w.length,c=r=>(w.match(r)||[]).length;if(n<20||/[^\x00-\x7f]/.test(w))return false;const d=c(/\d/g),u=c(/[A-Z]/g),l=c(/[a-z]/g);if(/^[\da-f]+$/i.test(w))return n>31&&n!==40&&n!==64&&d>0&&u+l>0;
+ const kind=x=>/\d/.test(x)?1:/[A-Z]/.test(x)?2:0;let turns=0;for(let i=1;i<n;i++)if(kind(w[i])!==kind(w[i-1]))turns++;const words=w.split(/[^a-z]/).filter(x=>x.length>3).join('').length;
+ return d>1&&u>1&&l>1&&turns*10>=n*4&&words*5<n*2||n>23&&d>3&&d+l===n&&turns*4>=n}
+window.grepbackSecret=secret;
 function never(x,main,side){const cmd=()=>el('bdi',{cls:'code',style:'font-size:.88em'},'grepback '+typed(short(x)));
  if(!single(x)){main.append(...t('s.phrase'),' ',cmd());return}
  const tw=twins(x);if(tw.length){main.append(...t('s.marks'),' ',...tw.slice(0,3).map(w=>el('button',{cls:'quiet',type:'button',on:{click:()=>set(F.indexOf(x),w,true)}},w)));return}
- if(P.hidden_keys&&x.length>5&&/\d/.test(x)&&/[a-z]/i.test(x)){main.append(...t('s.keys',{w:w_(x)}));return}
+ if(P.hidden_keys&&secret(x)){main.append(...t('s.keys',{w:w_(x)}),' ',cmd());return}
  if(shallow){main.append(...t('s.nocopy',{w:w_(x),n:nf.format(N)}));return}
- const open=[P.left.length&&ts('o.files',{n:nf.format(P.left.length)}),SIDES&&T['o.sides'],P.unmerged&&T['o.open'],P.min_peak>1&&ts('o.rare',{n:nf.format(P.min_peak)})].filter(Boolean);
+ const open=[P.left.length&&ts('o.files',{n:nf.format(P.left.length)}),SIDES&&T['o.sides'],P.unmerged&&T['o.open'],P.min_peak>1&&ts('o.rare',{n:nf.format(P.min_peak)}),P.hidden_keys&&x.length>5&&/\d/.test(x)&&/[a-z]/i.test(x)&&T['o.keys']].filter(Boolean);
  if(!open.length&&!P.only.length){main.append(...t('s.never',{w:w_(x)}));side.append(el('p',{},T['s.never2']));return}
  main.append(...t('s.notfound',{w:w_(x)}));if(open.length)side.append(el('p',{},T['s.open'],' ',open.join(rtl?'، ':', '),'. ',T['s.program'],' ',cmd()))
 }
+const told=ws=>{const x=P.tales.find(x=>x[lang]&&x.w.join(' ')===ws.join(' '));return x?x[lang].split(/(?<=\.)\s+/).filter(s=>!s.includes('{')).join(' '):''};
+const owned=V=>V.every(v=>v.L&&!v.part&&!v.wait)?told(F):'';
 function story(V){side.textContent='';const main=el('p',{cls:'story',id:'story'});side.append(main);const row=el('div',{cls:'row'});
  const one=F.length===1;
  const waits=V.some(v=>v.wait),lame=V.find(v=>v.bad&&v.L);
@@ -242,9 +252,11 @@ function story(V){side.textContent='';const main=el('p',{cls:'story',id:'story'}
    else if(L.length===2&&L[0].gone!==L[1].gone)main.append(...(L[0].gone?finish(L[0],L[1]):finish(L[1],L[0])));
    else if(L.length===2&&same(L[0],L[1]))main.append(...t('c.same',{a:w_(L[0].w),b:w_(L[1].w)}));
    else main.append(...t(L.length===2?'c.two':'c.three',{a:w_(L[0].w),na:uses(L[0].now),b:w_(L[1].w),nb:uses(L[1].now),...(L[2]?{c:w_(L[2].w),nc:uses(L[2].now)}:{})}));
-   if(L.length===2&&!ask&&!L[0].gone&&!L[1].gone&&L[0].now<L[0].top*.8&&L[1].now>=L[1].top*.8)row.append(el('button',{cls:'quiet',type:'button',on:{click:()=>{ask=true;go()}}},...t('h.ask',{a:w_(L[0].w)})));
+   if(L.length===2&&!ask&&!L[0].gone&&!L[1].gone&&L[0].now<L[0].top*.8&&L[1].now>=L[1].top*.8&&pace(L[0]))row.append(el('button',{cls:'quiet',type:'button',on:{click:()=>{ask=true;go()}}},...t('h.ask',{a:w_(L[0].w)})));
    if(ask&&pace(L[0])){const e=pace(L[0],TODAY-4*QUARTER);side.append(el('p',{},T['h.how'],e?' '+ts('h.ago',{from:mon(e[0]),to:mon(e[1])}):''))}
   }else{const miss=F.filter((x,i)=>x&&!V[i].L),half=V.find(v=>v.part),b=V.find(v=>v.bad&&!v.L);if(b)main.append(T[b.bad]);else if(miss.length)never(miss[0],main,side);else if(half)main.append(...t('s.part',{w:w_(half.L.w)}));else main.append(...t('s.empty'))}}
+ /* words with a sentence of their own: it stands below their numbers. Its parts with a number are left out here, the first sentence has them */
+ const own=owned(V);if(own)main.after(el('p',{cls:'told'},own));
  if(lame&&!waits)side.append(el('p',{role:'alert'},T[lame.bad]));
  if(F.length<3)row.append(el('button',{cls:'quiet add',type:'button',on:{click:()=>{F.push('');ask=false;build();draw();inputs[F.length-1].focus()}}},T.add));side.append(row);
 }
@@ -273,7 +285,7 @@ function placeFields(V,g){const big=g.narrow?(F.length===1?60:44):F.length===1?1
   boxes[i].style.setProperty('--room',room+box+'px');boxes[i].style.insetInlineStart=g.c[i]+'px';
   sizes[i].textContent=full||'MM';rests[i].textContent='';boxes[i].classList.toggle('part',v.part);inputs[i].style.textAlign='center';
   if(full!==w){rests[i].append(w,el('b',{},full.slice(w.length)));inputs[i].style.textAlign='start'}});boxes.forEach(b=>b.style.setProperty('--fs',common.toFixed(1)+'px'));
- stage.className='stage n'+F.length+(long?' long':'')+(ask?' ask':'');stage.style.setProperty('--sky',g.narrow?(F.length>1?'104px':'152px'):F.length===1?(long?'226px':'186px'):ask?'256px':'232px')}
+ const own=owned(V);stage.className='stage n'+F.length+(own?' told':'')+(long?' long':'')+(ask?' ask':'');stage.style.setProperty('--sky',g.narrow?(F.length>1?'104px':'152px'):(F.length===1?(long?226:186)+(own?40:0):own?ask?286:262:ask?256:232)+'px')}
 function set(i,w,step){if(step)choose(()=>{F[i]=w});else{F[i]=w;bad.delete(w);ask=false;cutI=null;inputs[i].value=w;go(true)}if(matchMedia('(pointer:fine)').matches)inputs[i].focus({preventScroll:true})}
 let ht=0,st=0;function go(move){draw(move);bring();clearTimeout(ht);ht=setTimeout(()=>{address();below();clearTimeout(st);st=setTimeout(()=>{box('status').textContent=[...side.querySelectorAll('p')].map(p=>p.textContent).join(' ')},700)},move?220:0)}
 
@@ -316,7 +328,7 @@ const near=(e,f)=>{const o=new IntersectionObserver(l=>{if(l.some(x=>x.isInterse
 let lost=false;let LOOK=P.tales.filter(x=>x.w.every(w=>life(w)!==null));
 function look(){const u=box('look'),hide=()=>{u.closest('section').hidden=!LOOK.length};hide();u.textContent='';LOOK.forEach(x=>{const{w:ws,key,...own}=x,s=sv('svg',{'aria-hidden':'true'}),say=el('span',{cls:'say'}),p=new URLSearchParams();ws.forEach(w=>p.append('w',w));
  let link;const li=el('li',{},link=el('a',{href:'#'+p.toString()},el('span',{cls:'names'},...ws.map((w,i)=>el('bdi',{style:`color:var(${COL[i]})`},w))),s,say));u.append(li);
- const fill_=()=>{if(!ws.every(w=>life(w))){LOOK=LOOK.filter(y=>y!==x);li.remove();hide();return}mini(s,ws);if(dated(ws))link.href='#'+p.toString()+'&gone=';say.append(...fill(own[lang]||T[key],{n:nf.format(life(ws[0]).top),u:uses(life(ws[0]).top),k:uses(life(ws[0]).backs)}))};
+ const fill_=()=>{if(!ws.every(w=>life(w))){LOOK=LOOK.filter(y=>y!==x);li.remove();hide();return}mini(s,ws);if(dated(ws))link.href='#'+p.toString()+'&gone=';const l=life(ws[0]);say.append(...fill((own[lang]||T[key]).replace('{most}',T[l.now===l.top?'g.now':'g.most']),{n:nf.format(life(ws[0]).top),u:uses(life(ws[0]).top),k:uses(life(ws[0]).backs)}))};
  if(ws.every(w=>life(w)))fill_();else{ground_(s);near(li,()=>Promise.all(ws.map(w=>B.need(w))).then(()=>{s.textContent='';fill_()},e=>{if(ws.every(w=>life(w))){s.textContent='';fill_()}else{lost=true;say.append(T[trouble(e)])}}))}})}
 /* What came and went since a version. A page in parts brings the answer for its newest versions with it (`since` in the head), because
    it does not have all words; the rule is the same. A row is [word, number], sorted; behind the rows stands how many there are. */
@@ -347,7 +359,7 @@ window.grepbackCard=async(words,scale=1)=>{const ws=[].concat(words).slice(0,3);
 const letters=x=>D.fonts?Promise.all(['800 40px','400 18px','700 18px'].map(f=>D.fonts.load(f+' Alyamama',(rtl?'a\u0628':'a')+x))).catch(()=>{}):Promise.resolve();
 
 /* ---- start ---- */
-{const f=s=>(SPAN<90*86400?df:mf).format(new Date(s*1000)),a=f(T0),b=f(TL);box('facts').append(...t(a===b?'facts1':'facts',{n:n_('ch',N),a,b}))}
+{const f=s=>(SPAN<90*86400?df:mf).format(new Date(s*1000)),a=f(T0),b=f(TL),n=n_('ch',N);box('facts').append(...t(a===b?'facts1':'facts',{n:P.all_changes?ts('facts.all',{n,all:nf.format(P.all_changes)}):n,a,b}))}
 if(P.url)box('pname').href=P.url;D.title=P.name+' - '+T.name;
 {const u=box('left'),by={};P.left.forEach(([f,r])=>(by[r]=by[r]||[]).push(f));for(const r in by){const all=by[r],n=r==='asked'?all.length:6;/* what somebody chose to leave out is named whole */u.append(el('li',{},T['out.'+r],': ',...all.slice(0,n).flatMap((f,i)=>[i?(rtl?'، ':', '):'',el('bdi',{cls:'code',style:'font-size:.88em'},f)]),all.length>n?[' ',...t('since.rest',{n:nf.format(all.length-n)})]:null))}if(!P.left.length)u.append(el('li',{},T['out.none']))}
 if(P.only.length)box('notice').append(el('p',{cls:'notice'},T.only,' ',...P.only.flatMap((f,i)=>[i?(rtl?'، ':', '):'',el('bdi',{cls:'code',style:'font-size:.88em'},f)])));
