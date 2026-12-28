@@ -151,7 +151,7 @@ g.back,It left and came back {k}.,غابت ثم عادت {k}.,"story below a sma
 g.notes,Notes for later.,ملاحظات مؤجلة.,"story below a small shape, found by the program"
 p.notice,Independent page. Not made or approved by the project.,صفحة مستقلة، لم يُعدّها القائمون على المشروع ولم يعتمدوها.,"public page, above the layers"
 p.licence,Licence of the project: {l},رخصة المشروع: {l},"public page, below the notice"
-p.lines,This page shows no lines of code. The change in the project:,لا تعرض هذه الصفحة أسطر الكود. التغيير في موقع المشروع:,"public page, instead of the last lines"
+p.lines,This page shows no lines of code. The change in the project:,لا تعرض هذه الصفحة أسطر الشيفرة. التغيير في موقع المشروع:,"public page, instead of the last lines"
 p.titles,"Messages are not shown here, because they can name people. The link leads to the change.",لا تظهر أوصاف التغييرات هنا لأنها قد تذكر أسماء أشخاص. ويقودك الرابط إلى التغيير نفسه.,"public page, instead of the messages"
 wait.part,Getting this part of the words ...,جارٍ تحميل هذا الجزء من الكلمات ...,story: the part of the list with this word is on its way (pages on the web)
 e.disk,"This page loads its words in parts, and a browser does not allow that from the disk. Put the folder on a web server, or make a page in one file:",تحمّل هذه الصفحة كلماتها على أجزاء، ولا يسمح المتصفح بذلك من القرص. ضع المجلد على خادم ويب، أو أنشئ صفحة في ملف واحد:,"a page for the web, opened from the disk; before a command"

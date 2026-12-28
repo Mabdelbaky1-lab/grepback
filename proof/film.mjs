@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'; import fs from 'node:fs'; import pat
 const [, , file, out, chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'] = process.argv;
 const W = 960, H = 680, BAR = 70, TOP = 326, SAY = {
   en: ['Type any word.', 'Its whole life: 15 years, up to 526 times.', 'Then one change took out all of them.', 'Why? The message, and the last lines.', 'See the life of any word in your project'],
-  ar: ['اكتب أي كلمة.', 'حياتها كلها: 15 سنة، حتى 526 مرة.', 'ثم أزالها تغيير واحد كلها.', 'لماذا؟ الرسالة وآخر الأسطر.', 'شاهد حياة أي كلمة في مشروعك'] };
+  ar: ['اكتب أي كلمة.', 'سيرتها كاملة: 15 سنة، حتى 526 مرة.', 'ثم حذفها كلها تغيير واحد.', 'لماذا؟ وصف التغيير وآخر الأسطر.', 'شاهد سيرة أي كلمة في مشروعك'] };
 const sleep = t => new Promise(r => setTimeout(r, t)), prof = path.resolve(out, 'profile');
 fs.mkdirSync(out, { recursive: true }); fs.rmSync(prof, { recursive: true, force: true });
 const ch = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--force-color-profile=srgb', '--user-data-dir=' + prof, '--remote-debugging-port=0', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
