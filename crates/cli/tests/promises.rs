@@ -146,6 +146,8 @@ fn has_no_way_out() {
         let part = root.join(name);
         for e in std::fs::read_dir(part.join("src")).unwrap().flatten() {
             let text = std::fs::read_to_string(e.path()).unwrap();
+            // The tests stand at the end of a file and are not in the program. They make folders to be tried in.
+            let text = text.split("\n#[cfg(test)]\n").next().unwrap();
             let file = format!("{name}/{}", e.file_name().to_string_lossy());
             for word in
                 ["std::net", "net::", "Command", "process::Child", "extern \"", "unsafe {", "TcpStream", "UnixStream"]
@@ -425,5 +427,184 @@ fn a_page_holds_no_password() {
             assert!(!text.contains(word), "{a:?} shows {word}:\n{text}");
         }
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// `--was`: one short answer, and never more than was looked at.
+#[test]
+fn a_short_answer_says_only_what_is_known() {
+    let dir = small("was", "stays cache tmpName\n");
+    let put = |path: &str, text: &str| {
+        std::fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(path), text).unwrap();
+    };
+    let save = |title: &str| {
+        git(&dir, &["add", "-A"]);
+        git(&dir, &["commit", "-qm", title]);
+    };
+    put("a", "stays newName\n");
+    save("Remove the cache: it lost data\n\nMore words");
+    put("a", "stays newName cache\n");
+    save("Bring it back");
+    // On a branch: something that is thrown away again, and the reason why `newName` goes.
+    git(&dir, &["checkout", "-qb", "side"]);
+    put("b", "redisClient libOnly\n");
+    save("Try redis");
+    put("b", "nothing\n");
+    save("It was too slow");
+    put("a", "stays cache\n");
+    save("Drop newName, nobody used it");
+    git(&dir, &["checkout", "-q", "main"]);
+    git(&dir, &["merge", "-q", "--no-ff", "-m", "Merge pull request 12", "side"]);
+    put("vendor/x.c", "libOnly tmpName\n");
+    save("Copy a library");
+
+    let ask = |a: &[&str]| grepback(&dir, &[a, &["--was"]].concat());
+    let has = |a: &[&str], code: i32, parts: &[&str]| {
+        let (got, text) = ask(a);
+        assert_eq!(got, Some(code), "{a:?}: {text}");
+        assert!(text.trim_end().chars().count() <= 600, "{a:?}: {text}");
+        for p in parts {
+            assert!(text.contains(p), "{a:?} without {p}: {text}");
+        }
+        text
+    };
+    has(&["stays"], 0, &["stays: here now, 1 time, since "]);
+    has(
+        &["cache"],
+        0,
+        &["cache: here now", "taken out once", "Remove the cache: it lost data", "Bring it back", "--why"],
+    );
+    // The reason stands on the branch, not in the merge.
+    let text = has(&["newName"], 0, &["newName: gone since", "on a merged branch: \"Drop newName, nobody used it\""]);
+    assert!(!text.contains("pull request"), "{text}");
+    has(
+        &["tmpName"],
+        0,
+        &["gone since", "still stands in files that are not counted: 1 time, for example in vendor/x.c"],
+    );
+    has(&["redisClient"], 0, &["only tried on a side branch", "Try redis", "It was too slow", "--commits"]);
+    // In a file that is not counted, and tried on a branch: both are said, what is there now comes first.
+    has(
+        &["libOnly"],
+        0,
+        &["only in files that are not counted: 1 time now", "vendor/x.c", "Also tried on a side branch"],
+    );
+    has(&["zebra"], 1, &["zebra: never here.", "on no merged branch"]);
+    has(&["zebra", "--only", "vendor"], 1, &["below these paths", "Only files below vendor were counted"]);
+    has(&["stays newName"], 0, &["\"stays newName\": gone since"]);
+    has(&["CACHE", "-i"], 0, &["here now"]);
+    // Three words are three answers; one that is known is enough.
+    let text = has(&["zebra", "stays", "newName"], 0, &["zebra: never", "\n\nstays: here", "\n\nnewName: gone"]);
+    assert!(!text.contains("example.com") && !text.contains("Sara"), "{text}");
+
+    let (code, json) = ask(&["newName", "redisClient", "cache", "--json"]);
+    assert_eq!(code, Some(0));
+    for part in [
+        "\"word\":\"newName\",\"status\":\"gone\",\"now\":0,\"came\":{\"commit\":",
+        "\"why\":\"Drop newName, nobody used it\",\"why_commit\":\"",
+        "\"status\":\"only_on_branches\",\"now\":0,\"came\":null,\"gone\":null,\"why\":null",
+        "\"on_branches\":{\"came\":{",
+        "\"word\":\"cache\",\"status\":\"there\",\"now\":1",
+        "\"gone\":null,\"why\":null,\"why_commit\":null,\"came_back\":1,\"came_in_the_same_change\":[]",
+        "\"text\":\"newName: gone since",
+    ] {
+        assert!(json.contains(part), "without {part}: {json}");
+    }
+
+    // Very long names do not make a long answer.
+    let long = "x".repeat(99);
+    let deep = format!("vendor/{}/{}.c", "d".repeat(120), "f".repeat(120));
+    put("c", &format!("{long}\n"));
+    put(&deep, &format!("{long}\n"));
+    save(&"wordy ".repeat(60));
+    put("c", &format!("{}\n", format!("{} ", "y".repeat(99)).repeat(9)));
+    save(&"title ".repeat(60));
+    has(&[&long, "--only", "vendor", "--only", &"o".repeat(200)], 0, &["only in files that are not counted"]);
+    has(&[&long, "--not", &"o".repeat(200)], 0, &["gone since", "left out on purpose"]);
+    has(&[&long], 0, &["gone since", "still stands"]);
+
+    // A copy that was cut off: nobody may say "never" or "since".
+    let cut = dir.with_extension("cut");
+    let _ = std::fs::remove_dir_all(&cut);
+    git(&dir, &["clone", "-q", "--depth", "2", &format!("file://{}", dir.display()), cut.to_str().unwrap()]);
+    let (code, text) = grepback(&cut, &["zebra", "stays", "--was"]);
+    assert_eq!(code, Some(0));
+    assert!(text.contains("zebra: not in this copy, which holds only the newest 2 changes"), "{text}");
+    assert!(text.contains("stays: here now, 1 time, older than this copy.") && !text.contains("never"), "{text}");
+    for d in [dir, cut] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+/// `--not`, `--only`: a name that names nothing must not look like a good answer.
+#[test]
+fn a_wrong_path_is_said() {
+    let dir = small("paths", "oldName\n");
+    for f in ["docs/a.md", "src/b.js"] {
+        std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(f), "oldName\n").unwrap();
+    }
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-qm", "two"]);
+    let (code, text) = grepback(&dir, &["oldName", "--at-most", "2", "--not", "docs/"]);
+    assert!(
+        code == Some(0) && text.contains("oldName: 2 now") && text.contains("on purpose: files below docs."),
+        "{text}"
+    );
+    let (code, text) = grepback(&dir, &["oldName", "--not", "doc"]);
+    assert!(code == Some(0) && text.contains("--not doc: no file of this history has this path"), "{text}");
+    assert!(text.contains("it is here 3 times"), "{text}");
+    let (code, text) = grepback(&dir, &["oldName", "--at-most", "0", "--only", "srcc"]);
+    assert!(code == Some(2) && text.contains("--only srcc: no file of this history lies there"), "{text}");
+    assert_eq!(grepback(&dir, &["oldName", "--at-most", "1", "--only", "src"]).0, Some(0));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A page for the web, for a project of somebody else: no message, no line, no name in any of its files.
+#[test]
+fn a_page_in_parts_goes_into_its_folder() {
+    let dir = repo("web");
+    let out = dir.with_extension("web");
+    let _ = std::fs::remove_dir_all(&out);
+    let to = format!("{}/", out.display());
+    let page =
+        |more: &[&str]| grepback(&dir, &[&["--page", to.as_str(), "old_name", "--title", "shown"], more].concat());
+    let (code, text) = page(&["--public", "--licence", "MIT"]);
+    assert!(code == Some(0) && text.contains("on a web server"), "{text}");
+    let mut all = BTreeMap::new();
+    files(&out, &mut all);
+    let names: Vec<String> = all.keys().map(|p| p.strip_prefix(&out).unwrap().display().to_string()).collect();
+    for n in ["head.json", "index.html", "ar/index.html"] {
+        assert!(names.iter().any(|x| x == n), "{n} is missing: {names:?}");
+    }
+    let head = std::fs::read_to_string(out.join("head.json")).unwrap();
+    assert!(head.contains("\"public\":true") && head.contains("\"licence\":\"MIT\""), "{head}");
+    let mut z = grepback_git::inflate::Inflater::default();
+    let mut opened = String::new();
+    for (path, (data, _)) in &all {
+        opened += &String::from_utf8_lossy(data);
+        if path.extension().is_some_and(|e| e == "bin") {
+            // The first block of each part. In a project this small there is no second one.
+            let mut text = vec![];
+            z.peek(&[&[0x78, 0x9C][..], data].concat(), &mut text, 1 << 20);
+            opened += &String::from_utf8_lossy(&text);
+        }
+    }
+    assert!(opened.contains("old_name"));
+    // A password of letters only is a word like any other, also here (docs: rules, not a guarantee). Its line is not shown.
+    for bad in ["Take one away", "Sara", "example.com", KEY, "password =", "old_name()"] {
+        assert!(!opened.contains(bad), "{bad} stands in a public page");
+    }
+    // Again: a page of its own. Then with something of the owner in it, that stays.
+    std::fs::write(out.join("CNAME"), "example.org").unwrap();
+    let (code, text) = page(&[]);
+    assert!(code == Some(0) && text.contains("of an older page"), "{text}");
+    assert_eq!(std::fs::read_to_string(out.join("CNAME")).unwrap(), "example.org");
+    std::fs::write(out.join("head.json"), "mine").unwrap();
+    assert_eq!(page(&[]).0, Some(2));
+    assert_eq!(std::fs::read_to_string(out.join("head.json")).unwrap(), "mine");
+    for d in [dir, out] {
+        let _ = std::fs::remove_dir_all(d);
     }
 }
