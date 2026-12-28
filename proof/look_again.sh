@@ -2,7 +2,7 @@
 # proof/look_again.sh RUN OUT : takes the pages that an earlier run of the workflow "pages" has made and proved, puts them together as a site,
 # looks at it like a visitor and writes down everything that can be read. So a change of the look needs no new page of Linux (20 minutes).
 # Needs gh and GH_TOKEN. It always ends with 0; the last line says how it went.
-here=$(cd "$(dirname "$0")/.." && pwd); cd "$here" || exit 0; bad=
+here=$(cd "$(dirname "$0")/.." && pwd); cd "$here" || exit 0; bad=; unset PROJECTS # the workflow has its own meaning for it
 rm -rf lab/again lab/again-site; mkdir -p lab/again "$2"
 gh run download "$1" -R "${GITHUB_REPOSITORY:-Mabdelbaky1-lab/grepback}" -p 'page-*' -D lab/again-artifacts || bad="the pages of the run $1 were not found"
 for d in lab/again-artifacts/page-*; do mv "$d"/* lab/again/; done
