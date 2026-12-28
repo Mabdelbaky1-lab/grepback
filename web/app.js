@@ -125,7 +125,9 @@ function draw(move){
  const samp=V.map((v,i)=>sample(v.L,g,unit));
  if(move&&prev&&prev.length===samp.length&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const from=prev,t0=performance.now();const fr=now=>{const k=Math.min(1,(now-t0)/170),e=1-Math.pow(1-k,3);if(k>=1){put();return}lifeG.textContent='';samp.forEach((s,i)=>{lifeG.append(sv('path',{d:blend(from[i],s,e,g.px(g.c[i]),g),style:'fill:var('+COL[i]+')','fill-opacity':V[i].part?.34:1}))});anim=requestAnimationFrame(fr)};fr(t0)}else put();
  prev=samp;
- notes(V,g);story(V);placeFields(V,g);ideas();showCut();
+ notes(V,g);story(V);
+ /* on a phone the sentence stands below the picture, where nobody sees that something is on its way or will not come */
+ {const v=V.find(v=>v.wait)||V.find(v=>v.bad&&!v.L);if(g.narrow&&v)over.append(el('div',{cls:'note coming','aria-hidden':'true',style:`inset-inline-start:${g.gut}px;top:${g.sky+20}px;width:${g.W-g.gut-g.edge}px`},T[v.wait?'wait.part':v.bad]))}placeFields(V,g);ideas();showCut();
  /* two words need more room above the ground than one: then the ground is made to fit the window again */
  if(depth()&&!again){again=true;draw(false);again=false;return}
  grab.setAttribute('aria-label',ts('plate',{w:F.filter(Boolean).join(', ')}));
@@ -141,7 +143,8 @@ function events(L,max){const e=[],s=L.s;for(let k=0;k<s.length;k++){const was=k?
  return must.concat(rest).sort((a,b)=>b.i-a.i)}
 /* the first line of the message; a public page holds none, and shows the change itself in its place */
 const msg=(i,o)=>C[i][2]?el('div',{cls:'msg',dir:'auto',...o},C[i][2]):P.public?el('div',{cls:'msg'},link(i,true)):null;
-const link=(i,full)=>{const x=el('bdi',{},full?ts('r.change',{id:C[i][0]}):C[i][0]);return P.link?el('a',{href:P.link.replace('{commit}',C[i][0]),rel:'noreferrer'},x):x};
+/* seven digits to read; the address gets all ten that the page knows, because in a large project seven can mean two changes */
+const link=(i,full)=>{const x=el('bdi',{},full?ts('r.change',{id:C[i][0]}):C[i][0]);return P.link?el('a',{href:P.link.replace('{commit}',C[i][4]),rel:'noreferrer'},x):x};
 function notes(V,g){
  if(F.length===1){const v=V[0];if(!v.L)return;if(!v.L.gone)now(v.L,g.c[0],g,v.part);const ev=events(v.L,g.narrow?5:Math.max(5,Math.min(8,Math.floor(g.H/72))));const x=g.notes,wd=g.W-x-g.edge;
   const boxes=ev.map(e=>{const head=e.kind==='up'||e.kind==='down'?ts('n.'+e.kind,{x:nf.format(e.size)}):T['n.'+(e.kind==='came'&&old(v.L)?'old':e.kind)];

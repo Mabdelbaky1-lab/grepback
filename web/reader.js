@@ -1,12 +1,12 @@
 /* Reads the packed list of `grepback --page` (see crates/core/src/page.rs). No library, no server.
-   await openPage(bytes) gives { head, changes: [[id, seconds, title, merge]], names: [], files: [], hits(i): [[change, count]], last: {}, still: {} } */
+   await openPage(bytes) gives { head, changes: [[id, seconds, title, merge, ten digits of the id]], names: [], files: [], hits(i): [[change, count]], last: {}, still: {} } */
 const unpack=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 /* small numbers: seven bits in each byte, the eighth says "there is more" */
 const reader=(b,i)=>{const number=()=>{let v=0,m=1,x;do{x=b[i++];v+=(x&127)*m;m*=128}while(x>127);return v};
  return{number,signed(){const v=number();return v%2?-(v+1)/2:v/2},take(n){return b.subarray(i,i+=n)},at:()=>i,more:()=>i<b.length}};
 const utf8=new TextDecoder(),bytesOf=x=>new TextEncoder().encode(x);
 const readSteps=blocks=>{const o=[];for(const b of blocks){const r=reader(b,0);let s=0;
- while(r.more()){const id=Array.from(r.take(5),x=>x.toString(16).padStart(2,'0')).join('').slice(0,7);s+=r.signed();const merge=r.take(1)[0]===1;o.push([id,s,utf8.decode(r.take(r.number())),merge])}}return o};
+ while(r.more()){const id=Array.from(r.take(5),x=>x.toString(16).padStart(2,'0')).join('');s+=r.signed();const merge=r.take(1)[0]===1;o.push([id.slice(0,7),s,utf8.decode(r.take(r.number())),merge,id])}}return o};
 const readWords=b=>{const names=[],files=[],where=[],r=reader(b,0);let last=new Uint8Array(0);
  while(r.more()){const same=r.number(),rest=r.take(r.number()),k=new Uint8Array(same+rest.length);k.set(last.subarray(0,same));k.set(rest,same);last=k;
   names.push(utf8.decode(k.subarray(k.indexOf(0)+1)));files.push(r.number());where.push(r.at());

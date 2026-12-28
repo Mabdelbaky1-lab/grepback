@@ -31,7 +31,7 @@ await open('?lang=en');
   await click([460, 700]); await click(button('Newer change')); ok('newer change', await js("/Boston|times/.test(document.querySelector('.cut .say').textContent)"), 0); await shot('11-newer') }
 await b.move(5, 5);
 await js("document.querySelector('.catch').focus()"); for (const k of ['ArrowUp', 'ArrowDown', 'ArrowDown']) await key(k); { const v = await js("document.querySelector('.catch').getAttribute('aria-valuetext')"); ok('arrow keys go from change to change', /2026: 526 times/.test(v), v) }
-await click("document.querySelector('summary')"); ok('the list of changes', await js("document.querySelectorAll('#table tbody tr').length") === 279, 0);
+await click("document.querySelector('summary')"); ok('the list of changes', await js("document.querySelectorAll('#table tbody tr').length") === 279, 0); ok('a link has enough digits', await js("/\\/commit\\/5d4ad17[0-9a-f]{3}$/.test(document.querySelector('#table tbody a').href)"), 0);
 await save('en');
 ok('no link into the own disk is offered', await js("document.getElementById('copy').hidden&&document.getElementById('hash').hidden"), 0);
 await shot('12-whole-page', true);
