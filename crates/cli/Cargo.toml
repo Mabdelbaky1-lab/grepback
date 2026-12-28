@@ -1,0 +1,12 @@
+[package]
+name = "grepback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+[dependencies]
+grepback-core = { path = "../core" }
+grepback-git = { path = "../git" }
+
+[lints]
+workspace = true

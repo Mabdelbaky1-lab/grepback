@@ -1,0 +1,255 @@
+{
+"from": "grepback on the full history of torvalds/linux, tip a79543c10b2022bbe6bc557a4c2f945f3b959e9e, in the order in which chance picked the commits",
+"counts": {
+"1a333ab079458b8ca58ebb761ebca48b7fc9ab5c": {
+"kmalloc": 3910,
+"BUG_ON": 4022,
+"rcu_read_lock": 423
+},
+"8b690556d8fe074b4f9835075050fba3fb180e93": {
+"kmalloc": 5883,
+"BUG_ON": 6810,
+"rcu_read_lock": 4837
+},
+"bafe00cc9297ca77b66e5c83e5e65e17c0c997c8": {
+"kmalloc": 4531,
+"BUG_ON": 2912,
+"rcu_read_lock": 255
+},
+"bcc54e2a6d8e93ff83ec398511930b0a73e19151": {
+"kmalloc": 5343,
+"BUG_ON": 7511,
+"rcu_read_lock": 931
+},
+"64b853aa328f34dd58e4e617cded91e2ddbcac13": {
+"kmalloc": 4084,
+"BUG_ON": 3715,
+"rcu_read_lock": 386
+},
+"a956f4e281fe548a541a4970a6e8a0ec283b0d6d": {
+"kmalloc": 5810,
+"BUG_ON": 7872,
+"rcu_read_lock": 4058
+},
+"26dca6dbd62d74a5012cafab6b2d6d65a01ea69c": {
+"kmalloc": 5580,
+"BUG_ON": 8328,
+"rcu_read_lock": 3573
+},
+"3cb60ee6323968b694208c4cbd56a7176396e931": {
+"kmalloc": 5690,
+"BUG_ON": 8051,
+"rcu_read_lock": 3864
+},
+"41143b774af2b37c24026521e6eae4c914bd731d": {
+"kmalloc": 6004,
+"BUG_ON": 9696,
+"rcu_read_lock": 2682
+},
+"f1883f86dea84fe47a71a39fc1afccc005915ed8": {
+"kmalloc": 4343,
+"BUG_ON": 5264,
+"rcu_read_lock": 663
+},
+"6d7de67c5e4f2e9cdcf9b0a096380846e6a8278b": {
+"kmalloc": 4074,
+"BUG_ON": 3447,
+"rcu_read_lock": 356
+},
+"fc74e0a40e4f9fd0468e34045b0c45bba11dcbb2": {
+"kmalloc": 5750,
+"BUG_ON": 7909,
+"rcu_read_lock": 4023
+},
+"ae7642bb05623988d8ca82b332dad1ed7bdb8ceb": {
+"kmalloc": 5049,
+"BUG_ON": 2123,
+"rcu_read_lock": 236
+},
+"d3fc425e819be7c251a9c208cd4c0a6373c19bfe": {
+"kmalloc": 6147,
+"BUG_ON": 9579,
+"rcu_read_lock": 2776
+},
+"9bc446100334dbbc14eb3757274ef08746c3f9bd": {
+"kmalloc": 5595,
+"BUG_ON": 8607,
+"rcu_read_lock": 3291
+},
+"361b4ac29bc651c7612d4bf21434ae6fe06b78e4": {
+"kmalloc": 4960,
+"BUG_ON": 1762,
+"rcu_read_lock": 132
+},
+"7e5192b93c3b8661791f65f0d477d0da234ca202": {
+"kmalloc": 5591,
+"BUG_ON": 8419,
+"rcu_read_lock": 3442
+},
+"22c5c03b42c082ab57b5d24824769ada0d90f8dc": {
+"kmalloc": 5442,
+"BUG_ON": 8154,
+"rcu_read_lock": 1008
+},
+"2ffebca6aa7e1687905c842dd8c5c1e811e574e7": {
+"kmalloc": 5043,
+"BUG_ON": 6657,
+"rcu_read_lock": 762
+},
+"390febb5805d3bb830402679f277f1d5f309e6bc": {
+"kmalloc": 3739,
+"BUG_ON": 6415,
+"rcu_read_lock": 5082
+},
+"a5bfffac645a7b2d8119f8bbae34df5c94832799": {
+"kmalloc": 3998,
+"BUG_ON": 3550,
+"rcu_read_lock": 387
+},
+"a6dc77254b3c3eb0307b372b77b861d5cd2ead08": {
+"kmalloc": 6326,
+"BUG_ON": 9198,
+"rcu_read_lock": 1530
+},
+"cac1a293469a868fab1ecc2dc1b6441728f7e0e7": {
+"kmalloc": 5041,
+"BUG_ON": 2131,
+"rcu_read_lock": 236
+},
+"75f8426c17bc091260a6f7536ba10767596e15eb": {
+"kmalloc": 5313,
+"BUG_ON": 1945,
+"rcu_read_lock": 230
+},
+"f5648e8a68daec5fd1c42c1500c662967adb8f6c": {
+"kmalloc": 5076,
+"BUG_ON": 2100,
+"rcu_read_lock": 236
+},
+"2f8c4f5062855a83c1f2dbc012c4fa274ce999d4": {
+"kmalloc": 5880,
+"BUG_ON": 7678,
+"rcu_read_lock": 4642
+},
+"6f313b12335abf010802751c45249e7a0007a232": {
+"kmalloc": 5148,
+"BUG_ON": 1881,
+"rcu_read_lock": 161
+},
+"55c1c7b2b66e3011f981d81aaf21fa810935908a": {
+"kmalloc": 6048,
+"BUG_ON": 9645,
+"rcu_read_lock": 2673
+},
+"31d8b5631f095cb7100cfccc95c801a2547ffe2b": {
+"kmalloc": 4742,
+"BUG_ON": 5957,
+"rcu_read_lock": 671
+},
+"0a78ac4b9bb15b2a00dc5a5aba22b0e48834e1ad": {
+"kmalloc": 5582,
+"BUG_ON": 8866,
+"rcu_read_lock": 3175
+},
+"dbd36ea496726460299842fdbeaaa7fff2f0c5c7": {
+"kmalloc": 5054,
+"BUG_ON": 2128,
+"rcu_read_lock": 236
+},
+"d71369dbe0c5c1217dc681d6871b7918b2996de6": {
+"kmalloc": 5886,
+"BUG_ON": 8044,
+"rcu_read_lock": 4532
+},
+"97ea33f9e375e4f9b3049ca861e5c91cc626c55f": {
+"kmalloc": 4963,
+"BUG_ON": 6283,
+"rcu_read_lock": 708
+},
+"57103eb7c6cad04c0611b7a5767a381b34b8b0ab": {
+"kmalloc": 5644,
+"BUG_ON": 8558,
+"rcu_read_lock": 3338
+},
+"3e2cbc016b1d08463925db9b9bd3bd253f64b8b0": {
+"kmalloc": 5815,
+"BUG_ON": 7875,
+"rcu_read_lock": 4056
+},
+"5d82ca7b5019d880a579831278eb73cbbfdb87da": {
+"kmalloc": 5902,
+"BUG_ON": 7547,
+"rcu_read_lock": 4762
+},
+"f5266cbd2fca04dbd0387a67f550b6667ffa4ed2": {
+"kmalloc": 5004,
+"BUG_ON": 6769,
+"rcu_read_lock": 777
+},
+"235c7b9feb8779c7c289ed614324baebf3651bf9": {
+"kmalloc": 6013,
+"BUG_ON": 9319,
+"rcu_read_lock": 2073
+},
+"529ba0d9669386157457a1cb96294d2fe79b3f88": {
+"kmalloc": 4999,
+"BUG_ON": 6734,
+"rcu_read_lock": 776
+},
+"9fab5619bdd7f84cdd22cc760778f759f9819a33": {
+"kmalloc": 4799,
+"BUG_ON": 6130,
+"rcu_read_lock": 693
+},
+"5183a617ecbf01805c4abb33c3165a276eec7234": {
+"kmalloc": 5660,
+"BUG_ON": 8270,
+"rcu_read_lock": 3728
+},
+"a3a4a5acd3bd2f6f1e102e1f1b9d2e2bb320a7fd": {
+"kmalloc": 5626,
+"BUG_ON": 8669,
+"rcu_read_lock": 1259
+},
+"ee4e52719ce474af339f4b81ece2ce9ecf920dfd": {
+"kmalloc": 5309,
+"BUG_ON": 1942,
+"rcu_read_lock": 230
+},
+"7ff5000268355c63dc948ecb01f4de17987586e5": {
+"kmalloc": 6150,
+"BUG_ON": 8859,
+"rcu_read_lock": 3092
+},
+"25757984d77da731922bed5001431673b6daf5ac": {
+"kmalloc": 5891,
+"BUG_ON": 7505,
+"rcu_read_lock": 4821
+},
+"271368b69b9e8042063d6c713423e84503bbdaa0": {
+"kmalloc": 4004,
+"BUG_ON": 3551,
+"rcu_read_lock": 387
+},
+"6b74ab97bc12ce74acec900f1d89a4aee2e4d70d": {
+"kmalloc": 4162,
+"BUG_ON": 4849,
+"rcu_read_lock": 591
+},
+"b307d4655a71749ac3f91c6dbe33d28cc026ceeb": {
+"kmalloc": 5651,
+"BUG_ON": 8694,
+"rcu_read_lock": 1316
+},
+"e21ea246bce5bb93dd822de420172ec280aed492": {
+"kmalloc": 4102,
+"BUG_ON": 3912,
+"rcu_read_lock": 409
+},
+"e941bc0dd787cd79da3aa7cf1fe0bc1eca6c0b2d": {
+"kmalloc": 6389,
+"BUG_ON": 9384,
+"rcu_read_lock": 1883
+}
+}
+}

@@ -1,0 +1,47 @@
+# The check for build machines, in a few lines:
+#
+#   - uses: ACCOUNT/grepback@v1
+#     with: { words: oldName, at-most: 8 }
+#
+# It takes the ready program of the release that belongs to this version, compares its SHA-256, and runs the check.
+# Everything it does stands in action/run.sh, which can be tried on any computer.
+name: Grepback
+description: Ends with an error when an old name grows again.
+inputs:
+  words:
+    description: "The words, one in each line"
+    required: true
+  at-most:
+    description: "The highest number that is allowed for each word. Either this or base"
+    default: ""
+  base:
+    description: "Not more than in this branch, version or commit. Needs the whole history: fetch-depth 0"
+    default: ""
+  compare:
+    description: "exact, any-case, part or start"
+    default: exact
+  folder:
+    description: "The project"
+    default: "."
+  program:
+    description: "A program that is there already. Then nothing is loaded down"
+    default: ""
+outputs:
+  ok:
+    description: "true or false"
+    value: ${{ steps.check.outputs.ok }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      # Words come in as variables, never as a part of the script: so no word can run a command.
+      env:
+        GREPBACK_WORDS: ${{ inputs.words }}
+        GREPBACK_AT_MOST: ${{ inputs.at-most }}
+        GREPBACK_BASE: ${{ inputs.base }}
+        GREPBACK_COMPARE: ${{ inputs.compare }}
+        GREPBACK_FOLDER: ${{ inputs.folder }}
+        GREPBACK_PROGRAM: ${{ inputs.program }}
+        GREPBACK_ACTION: ${{ github.action_path }}
+      run: bash "$GREPBACK_ACTION/action/run.sh"

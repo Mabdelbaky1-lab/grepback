@@ -1,0 +1,6 @@
+# The tests compare bytes, and the page carries the checksum of its script. Git for Windows would change the line ends.
+* -text
+*.png binary
+*.woff2 binary
+*.page binary
+samples/parts/*.bin binary

@@ -1,0 +1,57 @@
+# Started by hand. Measures the engine on the full histories of large public projects and compares it with git.
+# It never fails: the result stands in the last line, "RESULT ok" or "RESULT bad: reason".
+name: measure
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: "names with spaces between them: git cpython react linux"
+        default: "git cpython react"
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    # Also when the computer itself gives up, the run does not count as failed.
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and measure
+        continue-on-error: true
+        timeout-minutes: 38
+        env:
+          PROJECTS: ${{ inputs.projects }}
+        run: |
+          set +e
+          {
+            nproc; free -m | sed -n 2p; df -h . | tail -1; git --version; rustc --version; python3 --version
+            grep -m1 'model name' /proc/cpuinfo
+            if [ "$PROJECTS" = linux-commits ]; then
+              WORK=$RUNNER_TEMP timeout 640 python3 -I proof/single_commits.py proof/linux_numbers.json https://github.com/torvalds/linux.git 500
+              exit 0
+            fi
+            timeout 300 cargo build --release --locked --examples --bins 2>&1 | tail -3
+            export WORK=$RUNNER_TEMP/measure LIMIT=6000000
+            export DEADLINE=$(( $(date +%s) + 34 * 60 ))
+            for p in $PROJECTS; do
+              [ "$(date +%s)" -gt $((DEADLINE - 180)) ] && { echo "no time left for $p"; continue; }
+              case $p in
+                git)     PLAIN=1 LOG=120 CHECK=500 WORDS=16 REGEX=0 proof/measure.sh git https://github.com/git/git.git 50 strbuf_addf sha1_to_hex hashmap_entry ;;
+                git-check) QUICK=1 CHECK=500 WORDS=16 REGEX=0 proof/measure.sh git https://github.com/git/git.git 50 strbuf_addf ;;
+                cpython) PLAIN=1 LOG=120 CHECK=700 WORDS=4 REGEX=0 proof/measure.sh cpython https://github.com/python/cpython.git 50 urlopen PyString_FromString asyncio ;;
+                cpython-check) QUICK=1 CHECK=700 WORDS=4 REGEX=0 proof/measure.sh cpython https://github.com/python/cpython.git 50 urlopen ;;
+                react)   PLAIN=1 ONE=1 LOG=120 CHECK=400 WORDS=30 REGEX=0 proof/measure.sh react https://github.com/facebook/react.git 50 useEffect componentWillMount createClass ;;
+                git-list)     QUICK=1 ROUNDS=1 proof/measure.sh git https://github.com/git/git.git - strbuf_addf ;;
+                cpython-list) QUICK=1 ROUNDS=1 proof/measure.sh cpython https://github.com/python/cpython.git - urlopen ;;
+                linux)   RUNS=2 ROUNDS=1 LOG=150 CLONE=900 CHECK=420 proof/measure.sh linux https://github.com/torvalds/linux.git g50 kmalloc BUG_ON rcu_read_lock ;;
+              esac
+            done
+          } 2>&1 | tee "$RUNNER_TEMP/log.txt"
+          exit 0
+      - name: Result
+        if: always()
+        run: |
+          log=$RUNNER_TEMP/log.txt
+          want=$(echo "${{ inputs.projects }}" | wc -w); good=$(grep -c '^PROJECT .* ok$' "$log" || true)
+          if [ "$want" = "$good" ]; then echo "RESULT ok"; else echo "RESULT bad: $good of $want projects are right"; fi

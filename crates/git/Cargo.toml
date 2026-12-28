@@ -1,0 +1,10 @@
+[package]
+name = "grepback-git"
+description = "Reads a git repository without git: packs, deltas, loose objects, refs. No dependencies, no unsafe code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

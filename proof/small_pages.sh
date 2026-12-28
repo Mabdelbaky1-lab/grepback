@@ -1,0 +1,22 @@
+#!/bin/bash
+# bash proof/small_pages.sh GREPBACK NEW_FOLDER : pages of tiny invented projects in states that large ones never have.
+# Then `node proof/person.mjs PAGE.html OUT NEW_FOLDER` opens each of them, on a computer and on a phone, in both languages.
+set -e
+gb="$1"; mkdir -p "$2"; out="$(cd "$2" && pwd)"; work="$out/work"; rm -rf "$work"; mkdir "$work"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_AUTHOR_NAME="Sara Example" GIT_AUTHOR_EMAIL=sara@example.org GIT_COMMITTER_NAME="Omar Sample" GIT_COMMITTER_EMAIL=omar@example.org
+new() { git init -q -b main "$work/$1"; cd "$work/$1"; }
+save() { git add -A; GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" git commit -q -m "$2"; }
+page() { "$gb" --page "$out/$1.html" --title "$1" ${2:+"$2"} > /dev/null; }
+new one; echo "hello world" > a; save 2020-01-01T10:00:00Z "the only change"; page one hello
+new second; echo "hello" > a; save 2020-01-01T10:00:00Z one; echo "hello hello" > a; save 2020-01-01T10:00:00Z two; page second hello
+new long; for n in 1 2 3; do echo "hello $n" >> a; save "202$n-01-01T10:00:00Z" "change $n"; done
+git clone -q --depth 1 "file://$PWD" "$work/depth1"; cd "$work/depth1"; page depth1 hello
+# Asleep since years, with an old name that went steadily: no date may be shown.
+new asleep; for n in $(seq 1 24); do { for k in $(seq $((60 - 2 * n))); do echo oldName; done; for k in $(seq $((2 * n))); do echo newName; done; } > a; save "$(printf '%d-%02d-01T10:00:00Z' $((2014 + (n - 1) / 12)) $(((n - 1) % 12 + 1)))" "step $n"; done; page asleep oldName
+# The same until this month: here a date is right.
+new awake; y=$(date +%Y); m=$((10#$(date +%m))); for n in $(seq 1 24); do { for k in $(seq $((60 - 2 * n))); do echo oldName; done; echo newName; } > a; t=$((y * 12 + m - 1 - 24 + n)); save "$(printf '%d-%02d-01T00:00:00Z' $((t / 12)) $((t % 12 + 1)))" "step $n"; done; page awake oldName
+new future; echo hello > a; save 2020-01-01T10:00:00Z one; echo "hello later" > a; save 2099-01-01T10:00:00Z two; page future hello
+# Left out, on a branch, a password, other signs for the same letters.
+new left; mkdir vendor; echo libfoo > vendor/x.c; printf 'cafe\xcc\x81\npassword: sunshine4867\n' > a; save 2020-01-01T10:00:00Z one; rm -r vendor; save 2021-01-01T10:00:00Z two; page left
+new branch; echo hello > a; save 2020-01-01T10:00:00Z one; git checkout -q -b side; echo bar > b; save 2020-01-02T10:00:00Z "add bar"; rm b; echo c > c; save 2020-01-03T10:00:00Z "bar was too slow"; git checkout -q main; GIT_COMMITTER_DATE=2020-01-04T10:00:00Z git merge -q --no-ff -m "Merge side" side; page branch hello
+rm -rf "$work"; ls "$out"
