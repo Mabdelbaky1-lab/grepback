@@ -14,7 +14,7 @@ for n, r in enumerate(csv.reader(open("texts.csv", encoding="utf-8"))):
     if holes(en) != holes(ar) and not k.endswith((".one", ".two")): bad.append("holes: " + k)
     if "</" in en + ar: bad.append("a sign of HTML: " + k)
     T["en"][k], T["ar"][k] = en, ar
-used = open("app.js", encoding="utf-8").read() + open("page.html", encoding="utf-8").read()
+used = "".join(open(f, encoding="utf-8").read() for f in ("app.js", "one.js", "parts.js", "page.html", "../crates/cli/src/html.rs"))
 stem = lambda k: k.rsplit(".", 1)[0]
 for k in T["en"]:
     if k not in used and not any("'%s.'" % stem(k) in used or "'%s'" % stem(k) in used for _ in [0]) and not k.startswith("g."): print("not used by the page?", k)
