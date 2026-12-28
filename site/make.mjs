@@ -155,7 +155,7 @@ function home(lang, shown) {
   const row = (p, i) => { const first = p.small[0];
     return `<li><a class="picture" href="${to(p)}" tabindex="-1" aria-hidden="true"><picture><source media="(prefers-color-scheme:dark)" srcset="${to(p)}w/${encodeURIComponent(first.slug)}/dark.png"><img src="${to(p)}w/${encodeURIComponent(first.slug)}/card.png" width="1200" height="630" alt=""${i > 1 ? ' loading="lazy"' : ''}></picture></a>
 <div><h2><a href="${to(p)}">${own(p.title)}</a></h2>
-<p class="facts">${t(lang, p.from === p.to ? 'facts1' : 'facts', { n: count(lang, p.steps), a: day(lang, p.from, year), b: day(lang, p.to, year) })}</p>
+<p class="facts">${t(lang, day(lang, p.from, year) === day(lang, p.to, year) ? 'facts1' : 'facts', { n: count(lang, p.steps), a: day(lang, p.from, year), b: day(lang, p.to, year) })}</p>
 <p class="open"><a href="${to(p)}">${t(lang, 'home.open', { p: own(p.title) })}</a></p>
 <p class="words"><span>${t(lang, 'home.for')}</span> ${p.small.slice(0, 6).map(s => `<a href="${to(p)}${html(query(s.words))}">${s.words.map(own).join(' / ')}</a>`).join(' ')}</p>
 <p class="dim">${t(lang, 'home.day', { d: day(lang, p.made), c: `<a href="${html(p.url)}/commit/${html(p.tip)}"><bdi class="code">${html(p.tip.slice(0, 7))}</bdi></a>` })} ${t(lang, 'p.licence', { l: own(p.licence) })}</p></div></li>` };

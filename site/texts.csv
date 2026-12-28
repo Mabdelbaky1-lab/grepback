@@ -5,13 +5,13 @@ home.lead,"Choose a project and type a word from its code. You see when it came,
 home.open,Open {p} and type a word,افتح {p} واكتب كلمة,"first page, link to one project"
 home.for,For example:,مثلًا:,"first page, before a few words"
 home.day,"Counted on {d}, up to the change {c}.",حُسبت في {d}، حتى التغيير {c}.,"first page, below a project"
-home.own,See the same for your own project,شاهد الشيء نفسه في مشروعك,"first page, heading"
+home.own,See the same for your own project,جرّب ذلك على مشروعك,"first page, heading"
 home.get,Get the program,احصل على البرنامج,"first page, link to the project on GitHub"
-home.names,Independent pages. Not made or approved by these projects. Their names belong to their owners.,صفحات مستقلة، لم تصنعها هذه المشاريع ولم توافق عليها. والأسماء ملك لأصحابها.,"first page, near the end"
+home.names,Independent pages. Not made or approved by these projects. Their names belong to their owners.,صفحات مستقلة، لم يُعدّها القائمون على هذه المشاريع ولم يعتمدوها. والأسماء ملك لأصحابها.,"first page, near the end"
 word.title,{w} in {p}: the life of a word,{w} في {p}: سيرة كلمة,"title of a small page for a link, one word"
 word.title2,{w} and {v} in {p}: the life of two words,{w} و{v} في {p}: سيرة كلمتين,"title of a small page for a link, two words"
 word.title3,"{w}, {v} and {x} in {p}: the life of three words",{w} و{v} و{x} في {p}: سيرة ثلاث كلمات,"title of a small page for a link, three words"
 word.go,See it change by change,شاهدها تغييرًا بعد تغيير,"small page for a link, the link to the large page"
 page.title,The life of any word in {p},سيرة أي كلمة في {p},title of a project in a link
 none.title,This page is not here,هذه الصفحة غير موجودة,the page for a wrong address
-none.lead,"The pages are made again every week, and their files get new names. Start from the first page.",تُصنع الصفحات من جديد كل أسبوع، وتتغير أسماء ملفاتها. ابدأ من الصفحة الأولى.,the page for a wrong address
+none.lead,"The pages are made again every week, and their files get new names. Start from the first page.",تُنشأ الصفحات من جديد كل أسبوع، وتتغير أسماء ملفاتها. ابدأ من الصفحة الأولى.,the page for a wrong address

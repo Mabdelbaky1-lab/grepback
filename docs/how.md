@@ -58,7 +58,7 @@ The answer is exact, with these rules:
 - **A word** is an unbroken run of letters, digits and `_` in any script. Upper and lower case are different, unless you ask with `-i`.
 - **The history** is the main line. A branch counts from the day on which it was merged.
 - **Left out** are lock files, folders with copies of other projects, minified files, binary files, and files over 2 MB. `--left-out` names them, `--with all` counts them.
-- **"Gone" and "never"** are said only after a look into the files that are not counted; "never" also only after a search on all merged branches. When not everything could be searched, it says so.
+- **"Gone" and "never"** are said only after a look into the files that are not counted; "never" also only after a search on all branches of your copy, merged or not. When not everything could be searched, it says so.
 
 ## Who thought of it first?
 

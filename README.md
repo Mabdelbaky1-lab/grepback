@@ -55,9 +55,9 @@ grepback Boston --why
 
 ## What it promises
 
-- **A number is right, or it is not shown.** A second program, written separately, compared millions of them with git: none was different. "Gone" and "never" are said only after a look at merged branches and at the files that are not counted; when not everything could be searched, it says so.
+- **A number is right, or it is not shown.** A second program, written separately, compared millions of them with git: none was different. "Never" is said only after a look at all branches of your copy, merged or not, and at the files that are not counted. When not everything could be searched, it says so.
 - **It only reads.** It writes its own list into `.git/grepback`, and a page where you say. Nothing leaves your computer.
-- **It says what happened, not who is to blame.** Only `--why` names the author, in your own terminal, as git does.
+- **It says what happened, not who is to blame.** The author is named only where you ask about one change (`--why`, `--came`, `--at`), in your own terminal, as git does. From pages their full names are cut out.
 - **What looks like a password is hidden.** These are rules, not a guarantee.
 
 ## How fast
