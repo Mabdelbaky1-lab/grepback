@@ -13,8 +13,8 @@ try {
     const o = []; if (!await c.open(`${s.address}${p.name}/${lang}`, { until: ready, most: 60000 })) { bad++; console.log('WRONG  the page did not open: ' + p.name); continue }
     await c.js("(async()=>{for(const x of document.querySelectorAll('#look li')){x.scrollIntoView({block:'center'});for(let k=0;k<200&&!x.querySelector('path');k++)await new Promise(r=>setTimeout(r,50))}scrollTo(0,0)})()");
     o.push('######## THE WHOLE PAGE', await c.js(text('document.body')), '', '######## THE STORIES', ...await c.js("[...document.querySelectorAll('#look li')].map(li=>[...li.querySelectorAll('.names bdi')].map(b=>b.textContent).join(' ')+'  |  '+li.querySelector('.say').textContent)"), '', '######## EACH WORD THAT THE PAGE BRINGS UP: its sentence, its notes, its list');
-    for (const ws of p.all) {
-      await c.js(`location.hash=${JSON.stringify('#' + ws.map(w => 'w=' + encodeURIComponent(w)).join('&') + (ws.length === 2 ? '&gone=' : ''))}`);
+    for (const link of p.all) {
+      const ws = new URLSearchParams(link.slice(1)).getAll('w'); await c.js(`location.hash=${JSON.stringify(link)}`);
       if (!await c.until(`${JSON.stringify(ws)}.every(w=>[...document.querySelectorAll('.field input')].some(i=>i.value===w))&&!document.querySelector('.field.wait')&&document.getElementById('story').textContent.length>9`, 20000)) { bad++; console.log(`WRONG  ${p.name}: ${ws.join(' ')} was not drawn`); continue }
       await new Promise(r => setTimeout(r, 350)); // the part below the picture follows a moment later
       o.push('== ' + ws.join(' '), ...await c.js(`[...document.querySelectorAll('.side p')].map(e=>'   '+e.textContent).concat([...document.querySelectorAll('.ground .note')].map(e=>'   . '+e.innerText.replace(/\\s+/g,' ')),[...document.querySelectorAll('#last p')].map(e=>'   > '+e.textContent),[...document.querySelectorAll('.also button')].length?['   also: '+[...document.querySelectorAll('.also button')].map(e=>e.textContent).join(', ')]:[])`));

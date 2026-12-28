@@ -39,7 +39,8 @@ const other = { en: 'ar', ar: 'en' }, below = { en: '', ar: 'ar/' }, dir = { en:
 const tags = (lang, { title, text, page, picture, alt }) => `<link rel="canonical" href="${html(page[lang])}"><link rel="alternate" hreflang="en" href="${html(page.en)}"><link rel="alternate" hreflang="ar" href="${html(page.ar)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Grepback"><meta property="og:locale" content="${lang === 'ar' ? 'ar_SA' : 'en_GB'}"><meta property="og:title" content="${html(title)}"><meta property="og:description" content="${html(text)}"><meta property="og:url" content="${html(page[lang])}"><meta property="og:image" content="${html(picture)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${html(alt)}"><meta name="twitter:card" content="summary_large_image">`;
 const both = p => ({ en: address + p, ar: address + p.replace(/^([a-z0-9-]*\/?)/, (m, a) => a + 'ar/') });
-const query = ws => '#' + ws.map(w => 'w=' + encodeURIComponent(w)).join('&') + (ws.length === 2 ? '&gone=' : '');
+// `dated`: the page can say when the first of two words will be gone. Else the link shows their numbers.
+const query = (ws, dated) => '#' + ws.map(w => 'w=' + encodeURIComponent(w)).join('&') + (dated ? '&gone=' : '');
 
 // ---- one project
 const split = l => l.split(' ').filter(Boolean);
@@ -85,14 +86,16 @@ async function page(p, pages) {
       for (const [s, ws] of small) {
         await c.js(`location.hash=${JSON.stringify(query(ws))}`);
         const told = "document.getElementById('story').textContent"; if (!await c.until(`${JSON.stringify(ws)}.every(w=>[...document.querySelectorAll('.field input')].some(i=>i.value===w))&&${told}.length>9&&!document.querySelector('.field.wait')`, 20000)) stop(`${ws.join(' ')} was not drawn`);
-        await c.js('new Promise(r=>setTimeout(r,250))'); const text = (await c.js(told)).replace(/\s+/g, ' ').trim(), picture = Buffer.from((await c.js(`window.grepbackCard(${JSON.stringify(ws)})`)).split(',')[1], 'base64');
+        const dated = await c.js(`window.grepbackDated(${JSON.stringify(ws)})`); if (dated) await c.js(`location.hash=${JSON.stringify(query(ws, dated))}`);
+        // What a link shows: the sentence of the story, when there is one, and what the page says of the words.
+        await c.js('new Promise(r=>setTimeout(r,250))'); const tale = head.tales.find(x => x.w.join() === ws.join()), text = [(tale?.[lang] || '').split(/(?<=\.)\s+/).filter(x => !x.includes('{')).join(' '), await c.js(told)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), picture = Buffer.from((await c.js(`window.grepbackCard(${JSON.stringify(ws)})`)).split(',')[1], 'base64');
         if (picture.readUInt32BE(16) !== 1200 || picture.readUInt32BE(20) !== 630) stop('a picture has another size than 1200 x 630');
         const [w, v, x] = ws, to = `${p.name}/${below[lang]}w/${s}/`, title = t(lang, 'word.title' + (ws.length > 1 ? ws.length : ''), { w: plain(lang, w), v: plain(lang, v), x: plain(lang, x), p: plain(lang, p.title) });
         const web = `${p.name}/${below[lang]}w/${encodeURIComponent(s)}/`, o = { title, text, page: { en: `${address}${p.name}/w/${encodeURIComponent(s)}/`, ar: `${address}${p.name}/ar/w/${encodeURIComponent(s)}/` }, picture: address + web + 'card.png', alt: text };
         // The first one stands on the first page, too, and there it follows the light or dark setting.
         const media = value => c.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
         if (s === [...small.keys()][0]) { await media('dark'); put(path.join(work, to, 'dark.png'), Buffer.from((await c.js(`window.grepbackCard(${JSON.stringify(ws)})`)).split(',')[1], 'base64')); await media('light') }
-        put(path.join(work, to, 'card.png'), picture); put(path.join(work, to, 'index.html'), leaf(lang, o, '../../' + query(ws))); if (lang === 'en') made_.push({ slug: s, words: ws });
+        put(path.join(work, to, 'card.png'), picture); put(path.join(work, to, 'index.html'), leaf(lang, o, '../../' + query(ws, dated))); if (lang === 'en') made_.push({ slug: s, words: ws, dated });
       }
       if (c.faults().length) stop('errors in the page: ' + c.faults().join(' '));
       // The large page itself, when somebody sends a link to it.
@@ -156,7 +159,7 @@ async function site(pages, out, seen) {
   put(path.join(out, '404.html'), none());
   const map = [both(''), ...shown.flatMap(p => [both(p.name + '/'), ...p.small.map(s => ({ en: `${address}${p.name}/w/${encodeURIComponent(s.slug)}/`, ar: `${address}${p.name}/ar/w/${encodeURIComponent(s.slug)}/` }))])].flatMap(x => [x.en, x.ar]);
   put(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map(u => `<url><loc>${html(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
-  put(path.join(out, 'site.json'), JSON.stringify({ address, made: new Date().toISOString().slice(0, 10), projects: shown.map(p => ({ name: p.name, title: p.title, made: p.made, tip: p.tip, words: p.small.at(-1).words, small: p.small.length, all: p.small.map(s => s.words) })) }) + '\n');
+  put(path.join(out, 'site.json'), JSON.stringify({ address, made: new Date().toISOString().slice(0, 10), projects: shown.map(p => ({ name: p.name, title: p.title, made: p.made, tip: p.tip, words: p.small.at(-1).words, small: p.small.length, all: p.small.map(s => query(s.words, s.dated)) })) }) + '\n');
   const list = all(out), mb = list.reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0) / 1e6; if (mb > 900) stop(`the site has ${Math.round(mb)} MB, and GitHub takes 1,000 at most`);
   say(`The site: ${shown.map(p => p.title).join(', ')}; ${list.length} files, ${mb.toFixed(1)} MB`);
 }
@@ -176,7 +179,7 @@ function home(lang, shown) {
 <div><h2><a href="${to(p)}">${own(p.title)}</a></h2>
 <p class="facts">${t(lang, day(lang, p.from, year) === day(lang, p.to, year) ? 'facts1' : 'facts', { n: count(lang, p.steps), a: day(lang, p.from, year), b: day(lang, p.to, year) })}</p>
 <p class="open"><a href="${to(p)}">${t(lang, 'home.open', { p: own(p.title) })}</a></p>
-<p class="words"><span>${t(lang, 'home.for')}</span> ${p.small.slice(0, 6).map(s => `<a href="${to(p)}${html(query(s.words))}">${s.words.map(own).join(' / ')}</a>`).join(' ')}</p>
+<p class="words"><span>${t(lang, 'home.for')}</span> ${p.small.slice(0, 6).map(s => `<a href="${to(p)}${html(query(s.words, s.dated))}">${s.words.map(own).join(' / ')}</a>`).join(' ')}</p>
 <p class="dim">${t(lang, 'home.day', { d: day(lang, p.made), c: `<a href="${html(p.url)}/commit/${html(p.tip)}"><bdi class="code">${html(p.tip.slice(0, 7))}</bdi></a>` })} ${t(lang, 'p.licence', { l: own(p.licence) })}</p></div></li>` };
   const text = t(lang, 'home.lead'), o = { title: t(lang, 'home.title'), text, page: both(''), picture: `${address}link-${lang}.png`, alt: t(lang, 'home.h1') };
   return frame(lang, up, t(lang, 'home.title'), `<meta name="description" content="${html(text)}">\n${tags(lang, o)}\n`, `<header><a class="home" href="./"><img src="${up}sign.svg" width="28" height="28" alt=""><span>Grepback</span></a><a class="lang" href="${lang === 'ar' ? '../' : 'ar/'}" hreflang="${other[lang]}" lang="${other[lang]}">${t(lang, 'lang')}</a></header>

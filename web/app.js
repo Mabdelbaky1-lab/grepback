@@ -195,6 +195,8 @@ function pace(L,today=TODAY){/* the same rule as `pace` and `pace_on` in crates/
  if(asleep||X[0]>today-4*QUARTER||X[L.first]>today)return null;const at=t=>countAt(L,idx(t)),now=at(today),Q=[0,1,2,3].map(k=>at(today-(k+1)*QUARTER)-at(today-k*QUARTER)),lo=Math.min(...Q),hi=Math.max(...Q);
  return now<=0||lo<=0||Math.floor(now/lo)>80?null:[today+Math.floor(now*QUARTER/hi),today+Math.floor(now*QUARTER/lo)]}
 const mon=t=>mf.format(new Date(t*1000));
+/* two words of a story: is there a date to tell for the end of the first one? Without one the link to them shows their numbers */
+const dated=ws=>{const L=ws.length===2&&life(ws[0]);return!!L&&!L.gone&&!!pace(L)};window.grepbackDated=dated;
 function finish(A,Z){const a=w_(A.w),b=w_(Z.w);if(A.gone)return[...t('h.done',{a,date:day(A.last[0]),b,n:uses(Z.now)}),...still(A,w_(A.w))];
  const p=pace(A);if(p)return t('h.date',{n:nf.format(A.now),from:mon(p[0]),to:mon(p[1])});
  if(asleep)return t('h.old',{date:day(N-1)});
@@ -309,9 +311,9 @@ function mini(svgEl,ws){const{W,y}=ground_(svgEl),pk=Math.max(...ws.map(w=>life(
 /* the small pictures: in a page in parts each one is drawn when somebody comes near it, so a first visit does not pay for them */
 const near=(e,f)=>{const o=new IntersectionObserver(l=>{if(l.some(x=>x.isIntersecting)){o.disconnect();f()}},{rootMargin:'100px'});o.observe(e)};
 let lost=false;let LOOK=P.tales.filter(x=>x.w.every(w=>life(w)!==null));
-function look(){const u=box('look'),hide=()=>{u.closest('section').hidden=!LOOK.length};hide();u.textContent='';LOOK.forEach(x=>{const{w:ws,key,...own}=x,s=sv('svg',{'aria-hidden':'true'}),say=el('span',{cls:'say'}),p=new URLSearchParams();ws.forEach(w=>p.append('w',w));if(ws.length===2)p.append('gone','');
- const li=el('li',{},el('a',{href:'#'+p.toString()},el('span',{cls:'names'},...ws.map((w,i)=>el('bdi',{style:`color:var(${COL[i]})`},w))),s,say));u.append(li);
- const fill_=()=>{if(!ws.every(w=>life(w))){LOOK=LOOK.filter(y=>y!==x);li.remove();hide();return}mini(s,ws);say.append(...fill(own[lang]||T[key],{n:nf.format(life(ws[0]).top),u:uses(life(ws[0]).top),k:uses(life(ws[0]).backs)}))};
+function look(){const u=box('look'),hide=()=>{u.closest('section').hidden=!LOOK.length};hide();u.textContent='';LOOK.forEach(x=>{const{w:ws,key,...own}=x,s=sv('svg',{'aria-hidden':'true'}),say=el('span',{cls:'say'}),p=new URLSearchParams();ws.forEach(w=>p.append('w',w));
+ let link;const li=el('li',{},link=el('a',{href:'#'+p.toString()},el('span',{cls:'names'},...ws.map((w,i)=>el('bdi',{style:`color:var(${COL[i]})`},w))),s,say));u.append(li);
+ const fill_=()=>{if(!ws.every(w=>life(w))){LOOK=LOOK.filter(y=>y!==x);li.remove();hide();return}mini(s,ws);if(dated(ws))link.href='#'+p.toString()+'&gone=';say.append(...fill(own[lang]||T[key],{n:nf.format(life(ws[0]).top),u:uses(life(ws[0]).top),k:uses(life(ws[0]).backs)}))};
  if(ws.every(w=>life(w)))fill_();else{ground_(s);near(li,()=>Promise.all(ws.map(w=>B.need(w))).then(()=>{s.textContent='';fill_()},e=>{if(ws.every(w=>life(w))){s.textContent='';fill_()}else{lost=true;say.append(T[trouble(e)])}}))}})}
 /* What came and went since a version. A page in parts brings the answer for its newest versions with it (`since` in the head), because
    it does not have all words; the rule is the same. A row is [word, number], sorted; behind the rows stands how many there are. */

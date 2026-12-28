@@ -169,8 +169,40 @@ pub fn in_copyright(line: &str) -> Option<String> {
     ((2..=5).contains(&words.len()) && big >= 2 && !words.iter().any(firm)).then(|| name.to_string())
 }
 
+/// The mail addresses of a text, without the sign in the middle: first the name, then the place.
+pub fn addresses(text: &[u8], give: &mut impl FnMut(&[u8])) {
+    let name = |b: &u8| b.is_ascii_alphanumeric() || b"._%+-".contains(b);
+    let place = |b: &u8| b.is_ascii_alphanumeric() || b".-".contains(b);
+    let mut from = 0;
+    while let Some(at) = text[from..].iter().position(|b| *b == b'@').map(|n| from + n) {
+        let start = text[from..at].iter().rposition(|b| !name(b)).map_or(from, |n| from + n + 1);
+        let end = text[at + 1..].iter().position(|b| !place(b)).map_or(text.len(), |n| at + 1 + n);
+        // `a@b` without a dot is code: a decorator, a package, a version.
+        let site = &text[at + 1..end];
+        let last = site.rsplit(|b| *b == b'.').next().unwrap_or(b"");
+        if start < at && last.len() < site.len() && last.len() > 1 && last.iter().all(u8::is_ascii_alphabetic) {
+            give(&text[start..at]);
+            give(site);
+        }
+        from = end.max(at + 1);
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn addresses_are_found() {
+        let of = |s: &str| {
+            let mut all = vec![];
+            addresses(s.as_bytes(), &mut |a| all.push(String::from_utf8_lossy(a).into_owned()));
+            all.join(" ")
+        };
+        assert_eq!(of("by <sexample@site.example>, x"), "sexample site.example");
+        assert_eq!(of("a.b+c@x.y.org;d@z.net"), "a.b+c x.y.org d z.net");
+        for no in ["@media", "react@18.2.0", "a @b.com", "git@host:x", "@", "x@", "y@example.", ""] {
+            assert_eq!(of(no), "", "{no}");
+        }
+    }
     use super::*;
     #[test]
     fn people_are_cut_out() {

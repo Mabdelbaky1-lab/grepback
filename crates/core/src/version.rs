@@ -23,7 +23,7 @@ fn to_try_out(name: &str) -> bool {
         let known = match word {
             "a" | "b" | "c" | "m" => after.starts_with(|c: char| c.is_ascii_digit()),
             "alpha" | "beta" | "rc" | "cr" | "pre" | "preview" | "dev" | "milestone" | "snapshot" | "nightly"
-            | "canary" | "next" | "insiders" | "ea" => true,
+            | "canary" | "next" | "insiders" | "ea" | "experimental" => true,
             _ => false,
         };
         if number_before && known {
@@ -41,6 +41,11 @@ pub fn best(all: &[Version]) -> Vec<Version> {
     let mut list: Vec<&Version> = all.iter().filter(numbered).collect();
     if list.is_empty() {
         list = all.iter().collect();
+    }
+    // A project with several packages has `v19.2.0` for itself and `plugin@7.1.0` for the others.
+    let own = |v: &&Version| v.name.trim_start_matches(['v', 'V']).starts_with(|c: char| c.is_ascii_digit());
+    if list.iter().any(own) {
+        list.retain(|v| own(v) || !v.name.contains('@'));
     }
     if list.iter().any(|v| !to_try_out(&v.name)) {
         list.retain(|v| !to_try_out(&v.name));
@@ -61,6 +66,7 @@ mod tests {
         {
             assert!(to_try_out(x), "{x}");
         }
+        assert!(to_try_out("v0.0.0-experimental-27659559e"));
         for x in [
             "5.2",
             "v2.98.0",
@@ -91,6 +97,10 @@ mod tests {
             v(14, true, "3.0b1"),
         ];
         assert_eq!(best(&all), [v(5, false, "1.0"), v(9, true, "2.0")]);
+        // The packages of a project beside its own versions. When it has none of its own, theirs count.
+        let more = [v(1, false, "plugin@4.0.0"), v(2, false, "v19.0.0"), v(3, false, "release-1.2")];
+        assert_eq!(best(&more), more[1..]);
+        assert_eq!(best(&more[..1]), more[..1]);
         // Nothing is finished yet, and no numbers at all.
         assert_eq!(best(&[v(1, false, "0.1a1"), v(2, false, "0.1b1")]).len(), 2);
         assert_eq!(best(&[v(1, false, "stable"), v(2, false, "tested")]).len(), 2);
