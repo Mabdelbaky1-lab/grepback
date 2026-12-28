@@ -84,6 +84,7 @@ main:has(#wait) .tools,main:has(#wait) section{visibility:hidden}
 .note .tail div{overflow:hidden;text-overflow:ellipsis}
 mark{background:none;color:inherit;font-weight:700;box-shadow:inset 0 -3px 0 var(--b)}
 .note.at{white-space:nowrap}.note.at.in{transform:translateX(-50%);color:var(--surface);font-weight:700}.note.at.in.pale{color:var(--on)}[dir=rtl] .note.at.in{transform:translateX(50%)}
+.note.coming{font-size:16px;animation:late .3s .15s both}
 .note.small{font-size:15px;text-align:center;transform:translateX(-50%);white-space:nowrap}
 [dir=rtl] .note.small{transform:translateX(50%)}
 .ground.cutting .note{opacity:.12}.ground.cutting .lead{opacity:.12}

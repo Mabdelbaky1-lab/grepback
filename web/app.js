@@ -296,8 +296,8 @@ function ground_(svgEl){const W=210,Hh=190,y=s=>8+(T1-s)/SPAN*(Hh-16);svgEl.setA
  const top=css('top'),deep=css('deep'),A=[...LAY].reverse();A.forEach((b,i)=>{const y0=i?y(b.b):0,y1=i===A.length-1?Hh:y(b.a);svgEl.append(sv('rect',{x:0,y:y0,width:W,height:y1-y0+.5,fill:mix(top,deep,A.length<2?0:Math.pow(i/(A.length-1),.9))}))});return{W,Hh,y}}
 function mini(svgEl,ws){const{W,y}=ground_(svgEl),pk=Math.max(...ws.map(w=>life(w).top)),u=Math.min(8,(W/ws.length*.84)/pk);
  ws.forEach((w,i)=>{const k=rtl?ws.length-1-i:i,cx=W/ws.length*(k+.5),l=life(w);gaps(l,y).forEach(([a,b])=>svgEl.append(sv('line',{x1:cx,x2:cx,y1:a,y2:b,style:`stroke:var(${COL[i]})`,'stroke-width':1.2,'stroke-dasharray':'1 5'})));svgEl.append(sv('path',{d:outline(l,cx,u,y,-1,2),style:`fill:var(${COL[i]})`}))})}
-/* the small pictures: in a page in parts each one is drawn when somebody comes near it */
-const near=(e,f)=>{const o=new IntersectionObserver(l=>{if(l.some(x=>x.isIntersecting)){o.disconnect();f()}},{rootMargin:'500px'});o.observe(e)};
+/* the small pictures: in a page in parts each one is drawn when somebody comes near it, so a first visit does not pay for them */
+const near=(e,f)=>{const o=new IntersectionObserver(l=>{if(l.some(x=>x.isIntersecting)){o.disconnect();f()}},{rootMargin:'100px'});o.observe(e)};
 let LOOK=P.tales.filter(x=>x.w.every(w=>life(w)!==null));
 function look(){const u=box('look'),hide=()=>{u.closest('section').hidden=!LOOK.length};hide();u.textContent='';LOOK.forEach(x=>{const{w:ws,key,...own}=x,s=sv('svg',{'aria-hidden':'true'}),say=el('span',{cls:'say'}),p=new URLSearchParams();ws.forEach(w=>p.append('w',w));if(ws.length===2)p.append('gone','');
  const li=el('li',{},el('a',{href:'#'+p.toString()},el('span',{cls:'names'},...ws.map((w,i)=>el('bdi',{style:`color:var(${COL[i]})`},w))),s,say));u.append(li);

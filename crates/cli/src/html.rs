@@ -254,17 +254,4 @@ mod tests {
             assert!(x.split('>').nth(1).unwrap().split('<').next().unwrap().len() > 1, "{x}");
         }
     }
-    /// Writes a page for the web beside parts that are there already: `GREPBACK_WEB=FOLDER cargo test for_the_proof -- --ignored`
-    #[test]
-    #[ignore = "it only writes files, for proof/check-page.sh"]
-    fn for_the_proof() {
-        let dir = std::path::PathBuf::from(std::env::var("GREPBACK_WEB").unwrap());
-        let public = std::env::var("GREPBACK_PUBLIC").is_ok();
-        let name = std::env::var("GREPBACK_NAME").unwrap_or("python-stdnum".into());
-        let o = Options { name, public, licence: public.then(|| "LGPL-2.1".into()), start: vec![], ..options() };
-        std::fs::create_dir_all(dir.join("ar")).unwrap();
-        for (n, b) in web(&o).unwrap() {
-            std::fs::write(dir.join(n), b).unwrap();
-        }
-    }
 }
