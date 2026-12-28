@@ -3,6 +3,9 @@
 # an author is in it. The page of a project that fails stays as it was last week.
 # By hand it only makes the site and lays it down as "site-to-look-at", unless "publish" is chosen. Even then only the projects go out that
 # have a day in "looked_at" (site/projects.json): the owner has looked at each page once before anybody else sees it.
+# A run by hand that publishes nothing is a trial: it always ends green, and the last line of each job says RESULT ok or RESULT bad.
+# Every page is made on each Monday, one with "every": "month" only on the first Monday of a month. That is Linux: seven million words in a
+# thousand files that all get new names, 7 GB to fetch and half an hour of work, for curves of 21 years that a week does not change.
 name: pages
 on:
   workflow_dispatch:
@@ -19,7 +22,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages
+  # A trial on another branch does not hold up the pages that are published.
+  group: pages-${{ github.ref }}
 env:
   CARGO_TERM_COLOR: never
 defaults:
@@ -47,19 +51,23 @@ jobs:
         id: names
         env:
           PROJECTS_ASKED: ${{ inputs.projects }}
+          DUE: ${{ github.event_name == 'schedule' && '--due' || '' }}
         run: |
           set -f
-          names="$(node site/make.mjs names $PROJECTS_ASKED)"
+          names="$(node site/make.mjs names $DUE $PROJECTS_ASKED)"
           echo "$names"
           echo "projects=$names" >> "$GITHUB_OUTPUT"
   page:
     needs: prepare
+    if: ${{ needs.prepare.outputs.projects != '[]' }}
+    continue-on-error: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
     strategy:
       fail-fast: false
       matrix:
         project: ${{ fromJSON(needs.prepare.outputs.projects) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Linux needs 25 minutes and 8 GB of disk, and these computers have more than 70 GB free. The others are ready in 5.
+    timeout-minutes: ${{ matrix.project == 'linux' && 60 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,24 +80,32 @@ jobs:
         env:
           PROJECT: ${{ matrix.project }}
         run: |
-          chmod +x ready/grepback
+          chmod +x ready/grepback; df -h . | tail -1
           GREPBACK=ready/grepback node site/make.mjs page "$PROJECT" made
+          df -h . | tail -1; du -sh made
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: page-${{ matrix.project }}
           path: made
           if-no-files-found: error
           retention-days: 7
+      - name: Result
+        if: always()
+        env:
+          STATE: ${{ job.status }}
+        run: if [ "$STATE" = success ]; then echo "RESULT ok"; else echo "RESULT bad ($STATE)"; fi
   site:
     needs: [prepare, page]
     # Also when a page failed: then the one of last week is taken.
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    continue-on-error: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Nothing to fetch when no page was due.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: page-*
@@ -98,17 +114,23 @@ jobs:
       - name: Put the site together
         env:
           SEEN: ${{ (github.event_name == 'schedule' || inputs.publish) && '--seen' || '' }}
+          # A trial of a few projects shows also those that are not switched on yet, and only them.
+          ONLY: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish && inputs.projects || '' }}
         run: |
           mkdir -p made
           node site/make.mjs site made site-ready $SEEN
       - name: Look at it like a visitor
         run: node site/look.mjs site-ready lab/looks
+      - name: Write down everything that can be read on it
+        if: ${{ !cancelled() }}
+        run: node site/read.mjs site-ready lab/looks/texts
       # First of all something to look at. How: unpack it, then `node site/serve.mjs FOLDER`.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site-to-look-at
           path: site-ready
           if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -120,6 +142,11 @@ jobs:
         if: github.event_name == 'schedule' || inputs.publish
         with:
           path: site-ready
+      - name: Result
+        if: always()
+        env:
+          STATE: ${{ job.status }}
+        run: if [ "$STATE" = success ]; then echo "RESULT ok"; else echo "RESULT bad ($STATE)"; fi
   publish:
     needs: site
     if: ${{ !cancelled() && needs.site.result == 'success' && (github.event_name == 'schedule' || inputs.publish) }}

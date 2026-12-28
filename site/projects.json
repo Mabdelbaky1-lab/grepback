@@ -21,7 +21,9 @@
     },
     {
       "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": false, "looked_at": null,
-      "start": ["componentWillMount", "useEffect"], "not": ["AUTHORS", ".mailmap", ".github", "fixtures"], "words": ["Fiber", "createClass", "mixins", "legacy"]
+      "start": ["componentWillMount", "useEffect"],
+      "not": ["AUTHORS", "MAINTAINERS", ".mailmap", ".github", "scripts/authors", "docs", "fixtures"],
+      "words": ["useState", "useFormState useActionState", "Fiber", "Suspense", "hooks", "compiler", "act", "legacy", "class", "jest", "useMemo", "Relay"]
     },
     {
       "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": false, "looked_at": null,
@@ -29,7 +31,9 @@
     },
     {
       "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": false, "looked_at": null,
-      "start": ["distutils"], "not": ["Misc/ACKS"], "words": ["asyncio", "spam", "typing"]
+      "start": ["distutils"],
+      "not": ["Misc/ACKS", "Doc/ACKS", "Doc/ACKS.txt", "Tools/compiler/ACKS", "Lib/idlelib/CREDITS.txt", "Mac/PythonLauncher/English.lproj/Credits.rtf", "Misc/maintainers.rst", ".mailmap", ".github", "Lib/ensurepip/_bundled", "Modules/expat", "Modules/zlib", "Modules/_ctypes/libffi", "Modules/_ctypes/libffi_msvc", "Modules/_ctypes/libffi_osx", "Modules/_ctypes/libffi_arm_wince", "Modules/_decimal/libmpdec", "Modules/_hacl", "Modules/_blake2/impl", "Modules/_sha3/kcp", "Objects/mimalloc", "Include/internal/mimalloc"],
+      "words": ["asyncio", "spam", "imp importlib", "cPickle pickle", "pip", "dataclass", "pathlib", "lambda", "match", "telnetlib", "turtle", "nogil"]
     },
     {
       "name": "bitcoin", "title": "Bitcoin Core", "url": "https://github.com/bitcoin/bitcoin", "licence": "MIT", "on": false, "looked_at": null,

@@ -1,10 +1,10 @@
 // Makes the site with the ready pages. No library. .github/workflows/pages.yml runs it once a week; it does the same on any computer:
-//   node site/make.mjs names [NAME ...]        the projects that are switched on, as JSON for GitHub
+//   node site/make.mjs names [--due] [NAME ...]  the projects that are switched on, as JSON for GitHub. --due: only those whose turn it is
 //   node site/make.mjs page NAME PAGES         one project: fetches its history, makes PAGES/NAME, and proves it. Wrong: nothing is left there
 //   node site/make.mjs site PAGES OUT [--seen] all together: first page, letters, map. A project that is missing in PAGES keeps its page
 //                                              of last week, taken from the address. --seen: only what the owner has looked at
 // GREPBACK the program (target/release/grepback), PROJECTS (site/projects.json), SOURCES a folder with NAME.git, ADDRESS of the site,
-// LAST address of the site of last week ("none": there was none). Then: node site/look.mjs OUT, and node site/serve.mjs OUT to see it.
+// LAST address of the site of last week ("none": there was none), ONLY the names of the projects of a trial, also of those that are switched off. Then: node site/look.mjs OUT, and node site/serve.mjs OUT to see it.
 import { execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { chrome } from './chrome.mjs'; import { serve } from './serve.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(root, ...p), env = process.env;
@@ -123,24 +123,30 @@ ${tags(lang, o)}
 `;
 
 // ---- all together
+const old_ = async (p, f, times = 3) => { // one file of the page that is on the web now. A network may fail once: then it is asked again
+  try { const r = await fetch(`${last}${p.name}/${f.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(60000) }); if (r.ok) return Buffer.from(await r.arrayBuffer()); if (r.status < 500 || times < 2) return null } catch (e) { if (times < 2) throw e }
+  await new Promise(r => setTimeout(r, 2000)); return old_(p, f, times - 1) };
+// A page with "every": "month" is made anew on the first Monday of a month, or when there is none on the web yet. In between the one that is there stays.
+const first = new Date().getUTCDate() <= 7, due = async p => p.every !== 'month' || first || !last || !await old_(p, 'files.json').catch(() => null);
 async function keep(p, to) { // the page of last week, file by file, each one compared with its checksum
-  const get = async f => { const r = await fetch(`${last}${p.name}/${f.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(60000) }); return r.ok ? Buffer.from(await r.arrayBuffer()) : null };
+  const get = f => old_(p, f);
   const list = last && await get('files.json').catch(() => null); if (!list) return null;
   const old = JSON.parse(list), names = Object.entries(old.files || {}); if (old.name !== p.name || names.some(([f]) => f.startsWith('/') || f.split('/').some(x => x === '..' || x === '') || f.includes('\\'))) stop('the page of last week has a list that is not allowed: ' + p.name);
-  for (const [f, [size, hash]] of names) { const b = await get(f); if (!b || b.length !== size || sum(b) !== hash) stop(`the page of last week is not whole: ${p.name}/${f}`); put(path.join(to, f), b) }
+  // Eight at a time: a large project has a thousand files.
+  await Promise.all(Array.from({ length: 8 }, async () => { for (let x; x = names.pop();) { const [f, [size, hash]] = x, b = await get(f); if (!b || b.length !== size || sum(b) !== hash) stop(`the page of last week is not whole: ${p.name}/${f}`); put(path.join(to, f), b) } }));
   put(path.join(to, 'files.json'), list); return old;
 }
 async function site(pages, out, seen) {
   if (fs.existsSync(out) && fs.readdirSync(out).length) stop(out + ' is not empty');
-  const shown = [];
-  for (const p of projects.filter(p => p.on)) {
+  const shown = [], only = split(env.ONLY || '');
+  for (const p of projects.filter(p => only.length ? only.includes(p.name) : p.on)) {
     if (seen && !p.looked_at) { say(`${p.title}: not published, because nobody has looked at it yet (looked_at in site/projects.json)`); continue }
     const from = path.join(pages, p.name), to = path.join(out, p.name); let m = null;
     if (fs.existsSync(path.join(from, 'files.json'))) {
       m = JSON.parse(fs.readFileSync(path.join(from, 'files.json'), 'utf8')); const mine = all(from).filter(f => f !== 'files.json');
       if (mine.join() !== Object.keys(m.files).sort().join() || mine.some(f => sum(fs.readFileSync(path.join(from, f))) !== m.files[f][1])) stop(`${p.name}: a file is not as it was when it was proved`);
       fs.cpSync(from, to, { recursive: true });
-    } else { m = await keep(p, to); say(m ? `${p.title}: NEW PAGE FAILED. The page of ${m.made} stays.` : `${p.title}: NEW PAGE FAILED, and there is none of last week. It is left out.`) }
+    } else { m = await keep(p, to); say(m && p.every === 'month' && !first ? `${p.title}: made once a month. The page of ${m.made} stays.` : m ? `${p.title}: NEW PAGE FAILED. The page of ${m.made} stays.` : `${p.title}: NEW PAGE FAILED, and there is none of last week. It is left out.`) }
     if (m) shown.push({ ...p, ...m, files: undefined });
   }
   if (!shown.length) stop('there is no page to show');
@@ -150,7 +156,7 @@ async function site(pages, out, seen) {
   put(path.join(out, '404.html'), none());
   const map = [both(''), ...shown.flatMap(p => [both(p.name + '/'), ...p.small.map(s => ({ en: `${address}${p.name}/w/${encodeURIComponent(s.slug)}/`, ar: `${address}${p.name}/ar/w/${encodeURIComponent(s.slug)}/` }))])].flatMap(x => [x.en, x.ar]);
   put(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map(u => `<url><loc>${html(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
-  put(path.join(out, 'site.json'), JSON.stringify({ address, made: new Date().toISOString().slice(0, 10), projects: shown.map(p => ({ name: p.name, title: p.title, made: p.made, tip: p.tip, words: p.small.at(-1).words, small: p.small.length })) }) + '\n');
+  put(path.join(out, 'site.json'), JSON.stringify({ address, made: new Date().toISOString().slice(0, 10), projects: shown.map(p => ({ name: p.name, title: p.title, made: p.made, tip: p.tip, words: p.small.at(-1).words, small: p.small.length, all: p.small.map(s => s.words) })) }) + '\n');
   const list = all(out), mb = list.reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0) / 1e6; if (mb > 900) stop(`the site has ${Math.round(mb)} MB, and GitHub takes 1,000 at most`);
   say(`The site: ${shown.map(p => p.title).join(', ')}; ${list.length} files, ${mb.toFixed(1)} MB`);
 }
@@ -188,8 +194,8 @@ const none = () => { const up = new URL(address).pathname; return frame('en', up
 
 const find = n => projects.find(p => p.name === n) || stop('no project has the name ' + n);
 try {
-  if (command === 'names') console.log(JSON.stringify(rest.length ? rest.map(n => find(n).name) : projects.filter(p => p.on).map(p => p.name)));
+  if (command === 'names') { const names = rest.filter(n => n !== '--due'), out = []; for (const p of names.length ? names.map(find) : projects.filter(p => p.on)) if (!rest.includes('--due') || await due(p)) out.push(p.name); console.log(JSON.stringify(out)) }
   else if (command === 'page' && rest.length === 2) await page(find(rest[0]), path.resolve(rest[1]));
   else if (command === 'site' && rest.length >= 2) await site(path.resolve(rest[0]), path.resolve(rest[1]), rest.includes('--seen'));
-  else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 7).join('\n')); process.exit(2) }
+  else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 8).join('\n')); process.exit(2) }
 } catch (e) { say('WRONG: ' + e.message); process.exit(1) }

@@ -14,6 +14,7 @@ time "$gb" -C "$repo" --list "${not[@]}" || bad="no list"
 "$gb" -C "$repo" --left-out "${not[@]}" > "$out/$name-left.txt"
 # Which folders are there, now and at some versions of the past, and which files name people or are translations? For "not" in site/projects.json.
 { git -C "$repo" tag | awk 'NR % 20 == 1'; echo HEAD; } | while IFS= read -r v; do git -C "$repo" ls-tree -r --name-only "$v" 2> /dev/null; done | sort | uniq > "$work/$name-files.txt"
+gzip -9c "$work/$name-files.txt" > "$out/$name-files.txt.gz"
 { grep -iE '(^|/)(\.?mailmap|authors|credits|acks|contributors|maintainers|codeowners|owners|thanks|committers)[^/]*$|\.github/|translat|locale|/(po|i18n)/|_(CN|TW|KR|JP|IT|ES)/' "$work/$name-files.txt" | awk -F/ '{ k = $1; for (i = 2; i <= NF && i <= 4; i++) k = k "/" $i; if (n[k]++ == 0) print k }' | head -400
   echo "== folders"; awk -F/ 'NF > 1 { k = $1; n[k]++; for (i = 2; i < NF && i <= 3; i++) { k = k "/" $i; n[k]++ } } END { for (k in n) print k, n[k] }' "$work/$name-files.txt" | sort; } > "$out/$name-folders.txt"
 for least in "$@"; do

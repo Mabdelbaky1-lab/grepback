@@ -1,0 +1,19 @@
+distutils	The old way to pack a program for others. Python 3.12 came without it. At most {u}.	الطريقة القديمة لتجهيز برنامج للآخرين. وصدر Python 3.12 من دونها. الذروة: {u}.
+print	A command at first, and a function since Python 3. At most {u}.	كانت أمرًا في البداية، وصارت دالة منذ Python 3. الذروة: {u}.
+urllib2 urllib	Two libraries for the web. Python 3 put the first into the second.	مكتبتان للويب. وضمّ Python 3 الأولى إلى الثانية.
+asyncore asyncio	Two libraries for many connections at once: one from 1999, one from 2013.	مكتبتان لإدارة اتصالات كثيرة معًا: واحدة من 1999 وأخرى من 2013.
+async await	Two words for code that can wait. They belong to the language since Python 3.5.	كلمتان للشيفرة التي تنتظر، وهما جزء من اللغة منذ Python 3.5.
+typing	An ordinary word since 1991, and since 2015 also the library for type hints. At most {u}.	كلمة عادية منذ 1991، ومنذ 2015 اسم مكتبة تلميحات الأنواع أيضًا. الذروة: {u}.
+spam eggs	The favourite words for examples, from a sketch by Monty Python.	كلمتا الأمثلة المفضلتان، من مشهد كوميدي لفرقة Monty Python.
+parrot	The dead bird of Monty Python, alive in the tutorial. At most {u}.	ببغاء Monty Python الميت، حيٌّ في الدليل التعليمي. الذروة: {u}.
+GIL	The lock that lets only one thread run Python code at a time. At most {u}.	القفل الذي لا يسمح إلا لخيط واحد بتنفيذ شيفرة Python في اللحظة نفسها. الذروة: {u}.
+Py_NOGIL Py_GIL_DISABLED	One switch, two names. It builds a Python without the big lock.	مفتاح واحد باسمين، يبني نسخة من Python دون القفل الكبير.
+xrange range	Two ways to count. In Python 3 range does what xrange did.	طريقتان للعد. وفي Python 3 تعمل range كما كانت تعمل xrange.
+has_key	The question for a key in a dictionary, before Python 3. At most {u}.	طريقة السؤال عن مفتاح في القاموس قبل Python 3. الذروة: {u}.
+PyString_FromString PyUnicode_FromString	Two names for one job: make a text of Python out of a text of C.	اسمان لعمل واحد: تحويل نص من لغة C إلى نص في Python.
+Tkinter tkinter	The library for windows. Python 3 took its capital letter away.	مكتبة النوافذ. وصار حرفها الأول صغيرًا في Python 3.
+cgi	An old way to answer on the web. Python 3.13 came without it. At most {u}.	طريقة قديمة للرد على طلبات الويب. وصدر Python 3.13 من دونها. الذروة: {u}.
+BeOS	A system of the nineties on which Python once ran. At most {u}.	نظام تشغيل من التسعينيات عمل عليه Python في الماضي. الذروة: {u}.
+JIT	A compiler that works while the program runs. At most {u}.	مترجم يعمل أثناء تشغيل البرنامج. الذروة: {u}.
+goto	A word of the language C. Python itself has no such jump. At most {u}.	كلمة من لغة C، ولا قفزة كهذه في Python نفسها. الذروة: {u}.
+XXX TODO	Two ways to write: not finished yet.	طريقتان لقول: لم يكتمل بعد.

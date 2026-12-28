@@ -33,12 +33,16 @@ try {
     const name = p.title + (lang ? ' in Arabic' : '');
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       await c.call('Network.clearBrowserCache'); const came = await c.open(`${at}${p.name}/${lang}`, { w, h, until: ready, most: 60000 }); const kb = Math.round(c.bytes() / 1024);
-      ok(`${name} ${w}: a story and a shape (${kb} KB fetched until then)`, came && (await c.js(story)).length > 9 && await c.js("document.querySelectorAll('.ground path').length>0"), [came, await c.js('document.body.innerText.slice(0,300)'), c.faults()]);
+      ok(`${name} ${w}: the first view needs at most 1,500 KB (${kb})`, kb <= 1500, kb);
+      ok(`${name} ${w}: a story and a shape`, came && (await c.js(story)).length > 9 && await c.js("document.querySelectorAll('.ground path').length>0"), [came, await c.js('document.body.innerText.slice(0,300)'), c.faults()]);
       ok(name + ' ' + w + ': says that it is independent, and names the licence', await c.js(`document.body.innerText.includes(TEXTS['${lang ? 'ar' : 'en'}']['p.notice'])`), 0);
       // The small pictures are drawn when a person comes near them.
       const drawn = await c.js("(async()=>{const a=[...document.querySelectorAll('#look li')];for(const x of a){x.scrollIntoView({block:'center'});for(let k=0;k<100&&!x.querySelector('path');k++)await new Promise(r=>setTimeout(r,50))}const n=a.filter(x=>!x.querySelector('path')).length;scrollTo(0,0);return[a.length,n]})()"); ok(`${name} ${w}: all ${drawn[0]} small pictures are drawn`, !drawn[1], drawn);
       await fine(name + ' ' + w); await shot(`${p.name}-${lang ? 'ar' : 'en'}-${w}`, w === 390);
     }
+    // What one more word costs, for each word that the page brings up.
+    { await c.call('Network.clearBrowserCache'); await c.open(`${at}${p.name}/${lang}`, { until: ready, most: 60000 }); let most = [0, '']; for (const ws of p.all) { const before = c.bytes(); await c.js(`location.hash=${JSON.stringify('#' + ws.map(x => 'w=' + encodeURIComponent(x)).join('&'))}`); await c.until(`${JSON.stringify(ws)}.every(w=>[...document.querySelectorAll('.field input')].some(i=>i.value===w))&&!document.querySelector('.field.wait')&&${story}.length>9`, 20000); await sleep(120); const kb = Math.round((c.bytes() - before) / 1024 / ws.length); if (kb > most[0]) most = [kb, ws.join(' ')] }
+      ok(`${name}: one more word needs at most 400 KB (${most[0]}: ${most[1]}; ${p.all.length} tried)`, most[0] <= 400, most) }
     // A link to another word, and a small page that sends a person on to it.
     const w = p.words[0]; await c.open(`${at}${p.name}/${lang}#w=${encodeURIComponent(w)}`, { until: ready }); ok(`${name}: a link to ${w}`, await c.until(`${story}.includes(${JSON.stringify(w)})`, 8000), await c.js(story));
   }

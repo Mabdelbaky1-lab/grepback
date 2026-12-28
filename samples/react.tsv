@@ -1,0 +1,16 @@
+componentWillMount useEffect	Two ways to act when a component appears, from two ages of React.	طريقتان لتنفيذ شيء عند ظهور المكوّن، من عهدين مختلفين في React.
+componentWillMount UNSAFE_componentWillMount	One function. Since 2018 it also has a name with a warning in front.	دالة واحدة، ولها منذ 2018 اسم آخر يبدأ بتحذير.
+createClass	The first way to write a component. At most {u}.	أول طريقة لكتابة مكوّن. الذروة: {u}.
+setState useState	How a component remembers something: in a class, and with a hook.	كيف يحفظ المكوّن حالته: داخل class، أو باستخدام hook.
+mixins hooks	Two ways to share one behaviour between components.	طريقتان لمشاركة سلوك واحد بين المكوّنات.
+Facebook Meta	The company that made React has a new name. In October 2022 one change wrote it into more than a thousand places.	غيّرت الشركة التي أنشأت React اسمها. وفي أكتوبر 2022 كتبه تغيير واحد في أكثر من ألف موضع.
+AsyncMode ConcurrentMode	One experiment, two names. A single change in September 2018 made the second out of the first.	تجربة واحدة باسمين. وفي سبتمبر 2018 حوّل تغيير واحد الاسم الأول إلى الثاني.
+expirationTime lanes	Two ways to say which update cannot wait.	طريقتان لتحديد التحديث الذي لا يحتمل الانتظار.
+useEvent useEffectEvent	One hook that got another name in December 2022, before it was finished.	هوك واحد تغيّر اسمه في ديسمبر 2022 قبل أن يكتمل.
+useSwipeTransition	An experiment for swiping with a finger. It was here for less than two months.	تجربة للسحب بالإصبع، بقيت هنا أقل من شهرين.
+__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE	A warning to everybody who looks inside, in its old and in its new words.	تحذير لكل من ينظر إلى الداخل، بصيغته القديمة ثم الجديدة.
+Rust	In June 2026 the compiler of React was carried over to this language. At most {u}.	نُقل مترجم React إلى هذه اللغة في يونيو 2026. الذروة: {u}.
+grunt rollup	Two tools that built React, an older and a newer one.	أداتان لبناء React، قديمة وحديثة.
+IE8	An old browser that React once took care of. At most {u}.	متصفح قديم كانت React تراعيه. الذروة: {u}.
+banana	A fruit from the tests. At most {u}.	فاكهة من الاختبارات. الذروة: {u}.
+TODO FIXME	Two ways to write: not finished yet.	طريقتان لقول: لم يكتمل بعد.

@@ -124,7 +124,7 @@ def inputs(flow, given); ((start(flow)["workflow_dispatch"] || {})["inputs"] || 
 def known(flow, id, job, row, steps, inp, needs, ref)
   jobs = [*job["needs"]].to_h { |n| [n, needs[n] || { "result" => "success", "outputs" => (flow["jobs"][n]["outputs"] || {}).keys.to_h { |o| [o, "[\"PROJECT\"]"] } }] }
   tag = ref == "tag"; version = File.read("#{ROOT}/Cargo.toml")[/^version = "(.*)"/, 1]
-  { "matrix" => row, "steps" => steps, "inputs" => inp, "needs" => jobs, "env" => flow["env"] || {}, "runner" => { "os" => "macOS", "arch" => "ARM64", "temp" => "#{PLACE}/temp" },
+  { "matrix" => row, "steps" => steps, "inputs" => inp, "needs" => jobs, "env" => flow["env"] || {}, "job" => { "status" => "success" }, "runner" => { "os" => "macOS", "arch" => "ARM64", "temp" => "#{PLACE}/temp" },
     "github" => { "event_name" => "workflow_dispatch", "ref" => tag ? "refs/tags/v#{version}" : "refs/heads/main", "ref_name" => tag ? "v#{version}" : "main", "ref_type" => ref, "repository" => "Mabdelbaky1-lab/grepback",
                   "token" => "no-token", "workspace" => "#{PLACE}/work", "event" => {} }, now: { "always" => true, "success" => true, "failure" => false, "cancelled" => false } }
 end
