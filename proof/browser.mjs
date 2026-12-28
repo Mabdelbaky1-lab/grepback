@@ -49,6 +49,7 @@ async function safari(folder) {
   if (!fs.existsSync(program) || fs.statSync(program).mtimeMs < fs.statSync(source).mtimeMs) { fs.mkdirSync(path.dirname(program), { recursive: true }); execFileSync('swiftc', ['-O', source, '-o', program], { stdio: ['ignore', 'inherit', 'inherit'] }) }
   const p = spawn(program, [], { stdio: ['pipe', 'pipe', 'ignore'] }); process.on('exit', () => { try { p.kill() } catch {} });
   let id = 0, rest = '', old = []; const wait = new Map();
+  p.on('exit', n => { for (const f of wait.values()) f({ error: 'the browser is gone (' + n + ')' }) });
   p.stdout.on('data', d => { rest += d; const l = rest.split('\n'); rest = l.pop(); for (const x of l) { const a = JSON.parse(x); wait.get(a.id)?.(a); wait.delete(a.id) } });
   const run = (what, o = {}) => new Promise((r, j) => { const i = ++id; wait.set(i, a => a.error ? j(Error(what + ': ' + a.error)) : r(a.value)); p.stdin.write(JSON.stringify({ id: i, do: what, ...o }) + '\n') });
   const seen = async () => old.push(...await run('seen').catch(() => []));

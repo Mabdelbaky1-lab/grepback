@@ -4,7 +4,8 @@
 //   swiftc -O proof/safari.swift -o lab/safari     (or: swift proof/safari.swift)
 //
 // It reads one JSON command in each line and answers each with one line, {"id": the same, "value": ...} or {"id": ..., "error": "..."}:
-//   {"id":1,"do":"open","url":"file:///...","w":1440,"h":900,"dark":false}   loads a page. From the disk it may read the folder of the page
+//   {"id":1,"do":"open","url":"file:///...","w":1440,"h":900,"dark":false,"early":false}   loads a page. From the disk it may read the
+//                                                   folder of the page. early: it answers as soon as something of the page is there
 //   {"id":2,"do":"js","code":"document.title"}      the value of an expression; a promise is waited for
 //   {"id":3,"do":"click","x":10,"y":20}  "move"     a real click (down and up) or a move of the mouse, seen from the top left
 //   {"id":4,"do":"type","text":"abc"}               into the field that is chosen, sign by sign, taking the place of what is selected
@@ -25,14 +26,14 @@ final class Closed: NSWindow {
 }
 
 let watch = """
-window.__seen=[];addEventListener('error',e=>__seen.push('error: '+e.message),true);addEventListener('unhandledrejection',e=>__seen.push('rejected: '+(e.reason&&e.reason.message||e.reason)));
+window.__seen=[];addEventListener('error',e=>__seen.push('error: '+(e.message||'did not load: '+(e.target&&(e.target.outerHTML||'').slice(0,200))+' in '+location.href)),true);addEventListener('unhandledrejection',e=>__seen.push('rejected: '+(e.reason&&e.reason.message||e.reason)));
 addEventListener('securitypolicyviolation',e=>__seen.push('against the rule of the page: '+e.violatedDirective+' '+e.blockedURI));
 {const old=console.error;console.error=(...a)=>{__seen.push('console: '+a.join(' '));old.apply(console,a)}}
 """
 
 final class Driver: NSObject, WKNavigationDelegate, WKDownloadDelegate {
   let window: Closed, view: WKWebView
-  var opened: ((String?) -> Void)?, folder = NSTemporaryDirectory(), number = 0, mouse = NSPoint.zero
+  var opened: ((String?) -> Void)?, folder = NSTemporaryDirectory(), number = 0, mouse = NSPoint.zero, early = false
 
   override init() {
     let c = WKWebViewConfiguration()
@@ -47,9 +48,11 @@ final class Driver: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     view.navigationDelegate = self
     window.makeFirstResponder(view)
   }
-  func webView(_ v: WKWebView, didFinish n: WKNavigation!) { opened?(nil); opened = nil }
-  func webView(_ v: WKWebView, didFail n: WKNavigation!, withError e: Error) { opened?(e.localizedDescription); opened = nil }
-  func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { opened?(e.localizedDescription); opened = nil }
+  func loaded(_ e: String?) { let f = opened; opened = nil; f?(e) }
+  func webView(_ v: WKWebView, didCommit n: WKNavigation!) { if early && v.url?.absoluteString != "about:blank" { loaded(nil) } }
+  func webView(_ v: WKWebView, didFinish n: WKNavigation!) { loaded(nil) }
+  func webView(_ v: WKWebView, didFail n: WKNavigation!, withError e: Error) { loaded(e.localizedDescription) }
+  func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { loaded(e.localizedDescription) }
   func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler d: @escaping (WKNavigationActionPolicy) -> Void) {
     d(a.shouldPerformDownload ? .download : .allow)
   }
@@ -62,6 +65,16 @@ final class Driver: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     number += 1
     return NSEvent.mouseEvent(with: t, location: mouse, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
       windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: clicks, pressure: t == .leftMouseDown ? 1 : 0)!
+  }
+  /// WebKit hears of moves through the areas that it watches, not through the view itself.
+  func moved() {
+    let e = event(.mouseMoved, 0)
+    var told = false
+    for a in view.trackingAreas {
+      if let o = a.owner as? NSResponder, o !== view { o.mouseMoved(with: e); told = true }
+      else if let o = a.owner as? NSObject, o !== view, o.responds(to: #selector(NSResponder.mouseMoved(with:))) { o.perform(#selector(NSResponder.mouseMoved(with:)), with: e); told = true }
+    }
+    if !told { view.mouseMoved(with: e) }
   }
   func press(_ chars: String, _ code: UInt16, _ shift: Bool) {
     for t in [NSEvent.EventType.keyDown, .keyUp] {
@@ -87,7 +100,9 @@ final class Driver: NSObject, WKNavigationDelegate, WKDownloadDelegate {
       window.setContentSize(size)
       view.frame = NSRect(origin: .zero, size: size)
       // First an empty page, so that a page with another word behind the # is loaded anew.
+      early = false
       opened = { _ in
+        self.early = c["early"] as? Bool == true
         self.opened = { done(nil, $0) }
         if url.isFileURL { self.view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) } else { self.view.load(URLRequest(url: url)) }
       }
@@ -101,7 +116,11 @@ final class Driver: NSObject, WKNavigationDelegate, WKDownloadDelegate {
       }
     case "move", "click":
       mouse = NSPoint(x: number("x", 0), y: Double(view.frame.height) - number("y", 0))
-      view.mouseMoved(with: event(.mouseMoved, 0))
+      // A hand never comes in one jump: the engine takes the first event after a new page only as "the mouse is here".
+      mouse.x -= 1
+      moved()
+      mouse.x += 1
+      moved()
       if c["do"] as? String == "click" {
         view.mouseDown(with: event(.leftMouseDown, 1))
         view.mouseUp(with: event(.leftMouseUp, 1))

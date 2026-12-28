@@ -66,7 +66,7 @@ c.same,{a} and {b} go together: the same count in every change.,تسير {a} و{
 c.two,"In the newest change {a} is here {na}, {b} {nb}.",في أحدث تغيير: {a} {na}، و{b} {nb}.,two or three words
 c.three,"In the newest change {a} is here {na}, {b} {nb}, {c} {nc}.",في أحدث تغيير: {a} {na}، و{b} {nb}، و{c} {nc}.,three words
 h.ask,When is {a} gone?,متى تختفي {a}؟,button beside two words
-h.done,{a} is gone since {date}. {b} is here {n}.,اختفت {a} في {date}، أما {b} فترد {n}.,when are we finished: finished
+h.done,{a} has been gone since {date}. {b} is here {n}.,اختفت {a} في {date}، أما {b} فترد {n}.,when are we finished: finished
 h.none,No date: none of the {n} has gone since {date}.,لا يمكن تقدير موعد: لم ينقص شيء من المتبقي ({n}) منذ {date}.,when are we finished: nothing moves
 h.grew,No date: it is becoming more. Since {date} {a} went from {x} to {y}.,لا يمكن تقدير موعد: العدد في ازدياد. فمنذ {date} ارتفع عدد {a} من {x} إلى {y}.,when are we finished: the old name grows
 h.date,"{n} left. If it goes on as in the last 12 months, the last one goes between {from} and {to}.",المتبقي {n}. وإذا استمر الحال كما كان في آخر 12 شهرًا، فسيختفي آخرها بين {from} و{to}.,when are we finished: a careful date

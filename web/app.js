@@ -33,7 +33,9 @@ const T0=X[0],TL=X[N-1],T1=Math.max(TL,T0+3600),SPAN=T1-T0;
 /* the page counts from today, because it may be opened long after it was made */
 const TODAY=Math.max(TL,Date.now()/1000);
 const day=i=>fmtDay(X[i]);
-const df=new Intl.DateTimeFormat(loc,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}),mf=new Intl.DateTimeFormat(loc,{timeZone:'UTC',month:'long',year:'numeric'}),tf=new Intl.DateTimeFormat(loc,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+/* Safari writes an Arabic day as "3 مايو، 2026"; inside a sentence that comma is wrong */
+const dates=o=>{const f=new Intl.DateTimeFormat(loc,{timeZone:'UTC',...o});return{format:d=>f.format(d).replace(/،(?= \d{4})/,'')}};
+const df=dates({day:'numeric',month:'long',year:'numeric'}),mf=dates({month:'long',year:'numeric'}),tf=dates({day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function fmtDay(s){return (SPAN<5*86400?tf:df).format(new Date(s*1000))}
 function dur(a,b){const A=new Date(a*1000),B=new Date(b*1000);let m=(B.getUTCFullYear()-A.getUTCFullYear())*12+B.getUTCMonth()-A.getUTCMonth();if(B.getUTCDate()<A.getUTCDate())m--;
  if(m<1){const d=Math.floor((b-a)/86400);return d<1?T['d.zero']:n_('d',d)}
@@ -135,7 +137,7 @@ function idx(s){let a=0,b=N;while(a<b){const m=(a+b)>>1;X[m]<=s?a=m+1:b=m}return
 
 /* ---- the notes beside the shape ---- */
 function events(L,max){const e=[],s=L.s;for(let k=0;k<s.length;k++){const was=k?s[k-1][1]:0,c=s[k][1];e.push({i:s[k][0],was,c,kind:!k?'came':!was?'again':!c?'left':c>was?'up':'down',size:Math.abs(c-was)})}
- const must=e.filter(x=>x===e[0]||(x.kind==='left'&&x===e[e.length-1]));const rest=e.filter(x=>!must.includes(x)&&(x.kind==='again'||x.kind==='left'||x.size>=Math.max(3,L.top*.12))).sort((a,b)=>(b.kind==='left'||b.kind==='again')-(a.kind==='left'||a.kind==='again')||b.size-a.size).slice(0,Math.max(0,max-must.length));
+ const must=e.filter(x=>x===e[0]||(x.kind==='left'&&x===e[e.length-1]));const rest=e.filter(x=>!must.includes(x)&&(x.kind==='again'||x.kind==='left'||x.size>=Math.max(3,L.top*.12))).sort((a,b)=>(b.kind==='left'||b.kind==='again')-(a.kind==='left'||a.kind==='again')||b.size-a.size||b.i-a.i).slice(0,Math.max(0,max-must.length));
  return must.concat(rest).sort((a,b)=>b.i-a.i)}
 /* the first line of the message; a public page holds none, and shows the change itself in its place */
 const msg=(i,o)=>C[i][2]?el('div',{cls:'msg',dir:'auto',...o},C[i][2]):P.public?el('div',{cls:'msg'},link(i,true)):null;
@@ -143,7 +145,7 @@ const link=(i,full)=>{const x=el('bdi',{},full?ts('r.change',{id:C[i][0]}):C[i][
 function notes(V,g){
  if(F.length===1){const v=V[0];if(!v.L)return;if(!v.L.gone)now(v.L,g.c[0],g,v.part);const ev=events(v.L,g.narrow?5:Math.max(5,Math.min(8,Math.floor(g.H/72))));const x=g.notes,wd=g.W-x-g.edge;
   const boxes=ev.map(e=>{const head=e.kind==='up'||e.kind==='down'?ts('n.'+e.kind,{x:nf.format(e.size)}):T['n.'+(e.kind==='came'&&old(v.L)?'old':e.kind)];
-   const n=el('div',{cls:'note',style:`inset-inline-start:${x}px;width:${wd}px`},el('div',{},el('b',{},head),e.kind==='came'&&old(v.L)?null:' '+day(e.i),e.kind==='came'?null:el('span',{cls:'ft'},' ',ts('n.fromto',{a:nf.format(e.was),b:nf.format(e.c)}))),e.kind==='came'&&old(v.L)?null:msg(e.i));const lw=lastOf(v.L.w);if(!g.narrow&&e.kind==='left'&&e===ev[0]&&lw)n.append(el('div',{cls:'code tail','aria-hidden':'true'},...excerpt(lw[2],v.L.w,Math.floor((wd-24)/7.25)).map(z=>el('div',{},...cutLine(z,v.L.w)))));over.append(n);return{n,y:g.y(X[e.i]),h:n.offsetHeight,e}});
+   const n=el('div',{cls:'note',style:`inset-inline-start:${x}px;width:${wd}px`},el('div',{},el('b',{},head),e.kind==='came'&&old(v.L)?null:' '+day(e.i),e.kind==='came'?null:[' ',el('span',{cls:'ft'},ts('n.fromto',{a:nf.format(e.was),b:nf.format(e.c)}))]),e.kind==='came'&&old(v.L)?null:msg(e.i));const lw=lastOf(v.L.w);if(!g.narrow&&e.kind==='left'&&e===ev[0]&&lw)n.append(el('div',{cls:'code tail','aria-hidden':'true'},...excerpt(lw[2],v.L.w,Math.floor((wd-24)/7.25)).map(z=>el('div',{},...cutLine(z,v.L.w)))));over.append(n);return{n,y:g.y(X[e.i]),h:n.offsetHeight,e}});
   /* push the notes apart: newest on top */
   let y=10;boxes.forEach(b=>{b.t=Math.max(y,b.y-13);y=b.t+b.h+10});let lim=g.H-8;for(let k=boxes.length-1;k>=0;k--){const b=boxes[k];if(b.t+b.h>lim)b.t=lim-b.h;lim=b.t-10}
   boxes.forEach(b=>{b.n.style.top=b.t+'px';const half=Math.max(b.e.c,b.e.was)*g.unit/2,s=x-8,yy=b.t+13,k=g.c[0]+half+5,m=Math.max(k+4,x-(g.narrow?16:44));
@@ -248,7 +250,7 @@ function build(){fields.textContent='';inputs=[];sizes=[];rests=[];boxes=[];F.fo
 const ruler=D.createElement('canvas').getContext('2d');
 function placeFields(V,g){const big=g.narrow?(F.length===1?60:44):F.length===1?116:F.length===2?84:70;let common=big,long=false;F.forEach((w,i)=>{const v=V[i];const full=v.part&&v.L.w.toLowerCase().startsWith(w.toLowerCase())&&v.L.w.startsWith(w)?v.L.w:w;
   ruler.font='800 100px Alyamama,Georgia,serif';const need=ruler.measureText(full||'MM').width/100;const box=!matchMedia('(pointer:coarse),(max-width:760px)').matches?0:F.length===1?48:36; /* the frame and the sign beside the word */
-  const room=(F.length===1&&g.narrow?2*Math.min(g.c[0]-g.edge,g.W-g.edge-g.c[0]):g.zone*(F.length===1?1:.94)-(F.length>1&&!g.narrow?40:0))-box;common=Math.min(common,Math.max(22,room/(need+.3)));if(/[^\u0000-\u024f\u1e00-\u1eff]/.test(full))common=Math.min(common,big*.78); /* Arabic, Chinese and others need more height */
+  const room=(F.length===1&&g.narrow?2*Math.min(g.c[0]-g.edge,g.W-g.edge-g.c[0]):g.zone*(F.length===1?1:.94)-(F.length>1&&!g.narrow?40:0))-box;const least=F.length>1?16:22;common=Math.min(common,Math.max(least,room/(need+.3)));boxes[i].classList.toggle('tight',F.length>1&&room/(need+.3)<least);if(/[^\u0000-\u024f\u1e00-\u1eff]/.test(full))common=Math.min(common,big*.78); /* Arabic, Chinese and others need more height */
   if(F.length===1&&room/(need+.3)<22)long=true;
   boxes[i].style.setProperty('--room',room+box+'px');boxes[i].style.insetInlineStart=g.c[i]+'px';
   sizes[i].textContent=full||'MM';rests[i].textContent='';boxes[i].classList.toggle('part',v.part);inputs[i].style.textAlign='center';
@@ -270,10 +272,12 @@ const stepsOf=()=>{const s=new Set();F.forEach(w=>{const l=life(w);if(l)l.s.forE
 grab.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const r=ground.getBoundingClientRect();cutI=idx(Math.min(T1,Math.max(T0,G.t(e.clientY-r.top))));showCut()});
 grab.addEventListener('pointerleave',e=>{if(e.pointerType==='touch'||D.activeElement===grab)return;if(say.contains(e.relatedTarget))return;cutI=null;showCut()});
 say.addEventListener('pointerleave',()=>{cutI=null;showCut()});
+/* Safari does not say that the pointer has left a box when the button below it was drawn anew. A cut made with keys stays. */
+let keys=false;D.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(ground.contains(e.target))keys=false;else if(cutI!==null&&!keys){cutI=null;showCut()}});
 grab.addEventListener('click',e=>{const r=ground.getBoundingClientRect(),i=idx(Math.min(T1,Math.max(T0,G.t(e.clientY-r.top)))),s=stepsOf();let b=s[0]??i;s.forEach(x=>{if(Math.abs(G.y(X[x])-G.y(X[i]))<Math.abs(G.y(X[b])-G.y(X[i])))b=x});cutI=Math.abs(G.y(X[b])-G.y(X[i]))<14?b:i;showCut()});
 grab.addEventListener('blur',()=>{cutI=null;showCut()});
 grab.addEventListener('keydown',e=>{const s=stepsOf(),c=cutI===null?N:cutI;let k=null;if(e.key==='ArrowUp')k=s.find(x=>x>c)??N-1;else if(e.key==='ArrowDown')k=[...s].reverse().find(x=>x<c)??0;else if(e.key==='PageUp')k=idx(Math.min(T1,X[Math.min(c,N-1)]+365*86400));else if(e.key==='PageDown')k=idx(Math.max(T0,X[Math.min(c,N-1)]-365*86400));else if(e.key==='Home')k=0;else if(e.key==='End')k=N-1;else if(e.key==='Escape'){cutI=null;showCut();return}
- if(k!==null){e.preventDefault();cutI=k;showCut()}});
+ if(k!==null){e.preventDefault();keys=true;cutI=k;showCut()}});
 
 /* ---- below the picture ---- */
 function below(){const L=F.map(life).filter(Boolean);
@@ -311,7 +315,7 @@ function card(ws,o){o=o||{};const W=1200,Hh=630,k=o.scale||2,cv=D.createElement(
  A.forEach((b,i)=>{if(b.u==='y'?b.n%st===0:i%Math.ceil(26/((Hh-sky)/A.length))===0){const yy=((i?y(b.b):sky)+(i===A.length-1?Hh:y(b.a)))/2;c.fillText(b.name,px(36),Math.min(Hh-16,yy))}});
  const x0=130,x1=ws.length===1?690:W-36,z=(x1-x0)/ws.length,pk=Math.max(...L.map(l=>l.top)),u=Math.min(14,z*(ws.length>1?.66:.86)/pk);
  L.forEach((l,i)=>{const cx=px(x0+z*(i+.5));c.fillStyle=col('abc'[i]);c.save();c.beginPath();c.rect(0,sky,W,Hh);c.clip();c.fill(new Path2D(outline(l,cx,u,y,sky-2,3)));c.strokeStyle=col('abc'[i]);c.lineWidth=2;c.setLineDash([2,8]);c.lineCap='round';gaps(l,y).forEach(([a,b])=>{c.beginPath();c.moveTo(cx,a);c.lineTo(cx,b);c.stroke()});c.restore();c.setLineDash([]);
-  let fs=ws.length===1?112:88;c.font=`800 ${fs}px ${F1}`;const m=c.measureText(l.w).width;if(m>z*1.0)fs*=z*1.0/m;c.font=`800 ${fs}px ${F1}`;c.textAlign='center';c.textBaseline='alphabetic';c.fillText(l.w,cx,sky-24)});
+  let fs=ws.length===1?112:88;c.font=`800 ${fs}px ${F1}`;const m=c.measureText(l.w).width;if(m>z*1.0)fs*=z*1.0/m;c.font=`800 ${fs}px ${F1}`;c.textAlign='center';c.textBaseline='alphabetic';c.fillText(l.w,cx,sky-30)});
  const wrap=(s,x,yy,wd,lh,max)=>{const p=s.split(' ');let r='',n=0;for(let i=0;i<p.length;i++){const q=r?r+' '+p[i]:p[i];if(c.measureText(q).width>wd&&r){if(++n===max){while(c.measureText(r+'…').width>wd)r=r.slice(0,-1);c.fillText(r.trimEnd()+'…',x,yy);return yy+lh}c.fillText(r,x,yy);yy+=lh;r=p[i]}else r=q}c.fillText(r,x,yy);return yy+lh};
  c.textAlign='start';c.fillStyle=col('on');
  if(ws.length===1){const l=L[0],iso=lang==='ar'?'\u2068'+l.w+'\u2069':l.w;c.font='700 33px '+F1;let yy=wrap(sentence(l,iso).join(''),px(734),sky+66,430,43,7);if(l.gone){c.font='400 22px '+F1;const m=still(l,iso).slice(1).join('');if(m)yy=wrap(m,px(734),yy+6,430,30,3);if(C[l.last[0]][2])wrap('\u2068'+C[l.last[0]][2]+'\u2069',px(734),yy+14,430,30,3)}}
