@@ -13,14 +13,17 @@ pub fn is_folder(path: &str, windows: bool) -> bool {
     path.ends_with('/') || windows && path.ends_with('\\')
 }
 
-/// One word of a command, so that the shell takes it as it is. On Windows the quotes fit for PowerShell and for cmd.
+/// One word of a command, so that the shell takes it as it is. On Windows the quotes fit for PowerShell, for cmd and for the
+/// Bash that comes with Git: without quotes that one would swallow each `\` of a path.
 pub fn typed(w: &str, windows: bool) -> String {
-    let plain = |c: char| c.is_alphanumeric() || "_-./:,=@+".contains(c) || windows && c == '\\';
+    let plain = |c: char| c.is_alphanumeric() || "_-./:,=@+".contains(c);
     if !w.is_empty() && w.chars().all(plain) {
         w.to_string()
     } else if windows {
         // A name of a file never holds a quote there; a piece of code can.
-        format!("\"{}\"", w.replace('"', "\\\""))
+        // A `\` at the end would take the closing quote with it, so it stands there twice.
+        let end = w.len() - w.trim_end_matches('\\').len();
+        format!("\"{}{}\"", w.replace('"', "\\\""), "\\".repeat(end))
     } else if !w.contains(['"', '$', '`', '\\', '!']) {
         format!("\"{w}\"")
     } else {
@@ -70,7 +73,9 @@ mod tests {
     }
     #[test]
     fn every_shell_takes_it() {
-        assert_eq!(typed(r"C:\work\app", true), r"C:\work\app");
+        assert_eq!(typed(r"C:\work\app", true), r#""C:\work\app""#);
+        assert_eq!(typed(r"C:\work\", true), r#""C:\work\\""#);
+        assert_eq!(typed("main~2", true), r#""main~2""#);
         assert_eq!(typed(r"C:\my work\app", true), r#""C:\my work\app""#);
         assert_eq!(typed(r#"say("hi")"#, true), r#""say(\"hi\")""#);
         assert_eq!(typed(r"C:\work", false), r"'C:\work'");

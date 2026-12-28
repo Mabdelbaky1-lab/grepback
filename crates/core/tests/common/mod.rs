@@ -115,7 +115,18 @@ pub fn git_bytes(dir: &Path, a: &[&str]) -> Vec<u8> {
     let o = Command::new("git")
         .current_dir(dir)
         .args(["-c", "user.name=Sara", "-c", "user.email=sara@example.com", "-c", "commit.gpgsign=false"])
-        .args(["-c", "core.autocrlf=false", "-c", "protocol.file.allow=always", "-c", "gc.auto=0"])
+        .args([
+            "-c",
+            "core.autocrlf=false",
+            "-c",
+            "protocol.file.allow=always",
+            "-c",
+            "gc.auto=0",
+            "-c",
+            "maintenance.auto=false",
+            "-c",
+            "core.longpaths=true",
+        ])
         .args(a)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")

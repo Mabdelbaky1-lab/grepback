@@ -11,6 +11,17 @@ fn git(dir: &Path, a: &[&str]) {
     let o = Command::new("git")
         .current_dir(dir)
         .args(["-c", "user.name=Sara Example", "-c", "user.email=sara@example.com", "-c", "commit.gpgsign=false"])
+        // No tidying up in the background: it would change files while a test compares them. Long names also on Windows.
+        .args([
+            "-c",
+            "gc.auto=0",
+            "-c",
+            "maintenance.auto=false",
+            "-c",
+            "core.longpaths=true",
+            "-c",
+            "core.autocrlf=false",
+        ])
         .args(a)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .output()
@@ -615,7 +626,8 @@ fn a_page_in_parts_goes_into_its_folder() {
     assert!(code == Some(0) && text.contains("on a web server"), "{text}");
     let mut all = BTreeMap::new();
     files(&out, &mut all);
-    let names: Vec<String> = all.keys().map(|p| p.strip_prefix(&out).unwrap().display().to_string()).collect();
+    let names: Vec<String> =
+        all.keys().map(|p| p.strip_prefix(&out).unwrap().display().to_string().replace('\\', "/")).collect();
     for n in ["head.json", "index.html", "ar/index.html"] {
         assert!(names.iter().any(|x| x == n), "{n} is missing: {names:?}");
     }

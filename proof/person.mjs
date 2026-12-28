@@ -15,6 +15,8 @@ await open('?lang=en');
 ok('starts with Boston', /Boston was here for 15 years and 9 months, at most 526 times/.test(await story()), await story());
 ok('says that it still stands in a file that is not counted', /still stands 3 times in files that are not counted, for example in stdnum\/oui.dat/.test(await js("document.querySelector('.side').textContent")), await story());
 await shot('01-start');
+// Without a mouse (as on the computers of GitHub) the page leaves the focus alone, so the word is clicked first.
+if (!await js("matchMedia('(pointer:fine)').matches")) { await click("document.querySelector('input[type=text]')"); await sleep(200) }
 await type('http'); ok('typing takes the place of the old word', /^http came on/.test(await story()), await story()); await shot('02-typed');
 ok('the word stands in the address', (await hash()) === '#w=http', await hash());
 await click(button('Put another word beside it')); await type('https'); ok('two words', /http is here 5\d times, https 1,\d\d\d times/.test(await story()), await story()); await shot('03-two-words');

@@ -22,7 +22,8 @@ for line in ["donwload\n", "`touch %s` $(id) *\n" % trap, "raise ValueError(\n",
 read(b"nothing says this", 5)  # to its end: the tour can only end when somebody has read its last letters
 os.waitpid(pid, 0)
 text = " ".join(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out.decode("utf-8", "replace")).split())
-want = ["Gone 3 May 2026, 526 to 0", "Gone with 8a28e38", "No date: it is becoming more", "Here for the first time: 407 words", "donwload was here for", "raise ValueError("]
-missing = [w for w in want if w not in text] + (["a typed line was run as a command"] if os.path.exists(trap) or "uid=" in text else [])
-print("missing: " + ", ".join(missing) if missing else "%d things seen, nothing that was typed was run" % len(want))
+want = ["Gone 3 May 2026, 526 to 0", "Gone with 8a28e38", "No date: it is becoming more", "donwload was here for", "raise ValueError("]
+# How many words are new since version 2.2 depends on the day on which the project was fetched.
+missing = [w for w in want if w not in text] + ([] if re.search(r"Here for the first time: \d+ words", text) else ["Here for the first time: N words"]) + (["a typed line was run as a command"] if os.path.exists(trap) or "uid=" in text else [])
+print("missing: " + ", ".join(missing) if missing else "%d things seen, nothing that was typed was run" % (len(want) + 1))
 sys.exit(1 if missing else 0)
