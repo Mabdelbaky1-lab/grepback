@@ -31,7 +31,8 @@ run "allowed number kept" 0 "$P" GREPBACK_AT_MOST=2; log "ok    oldName: 2 now, 
 run "allowed number exceeded" 1 "$P" GREPBACK_AT_MOST=1; log "::error title=Grepback::oldName: 2 now, 1 allowed"; out false; page "MORE  oldName: 2 now, 1 allowed"
 run "several words, one of them too often" 1 "$P" GREPBACK_WORDS=$'newName\r\n\n   oldName  \nnever' GREPBACK_AT_MOST=1; log "ok    newName: 1 now"; log "MORE  oldName: 2 now"; log "ok    never: 0 now"
 run "a word only in files that are not counted" 0 "$P" GREPBACK_WORDS=copy GREPBACK_AT_MOST=0; out true
-run "the file of the build names the word itself" 1 "$P" GREPBACK_WORDS=README GREPBACK_AT_MOST=0; log "README: 1 now, 0 allowed"; log "::notice title=Grepback::README also stands in .github/workflows/check.yml"
+run "the file of the build names the word itself, and is not counted" 0 "$P" GREPBACK_WORDS=README GREPBACK_AT_MOST=0; log "README: 0 now, 0 allowed"; log "Left out on purpose: files below .github/workflows/check.yml"
+run "another file of the build is counted" 1 "$P" GREPBACK_WORDS=README GREPBACK_AT_MOST=0 GITHUB_WORKFLOW_REF=sara/project/.github/workflows/other.yml@refs/heads/main; log "README: 1 now, 0 allowed"
 run "any case" 1 "$P" GREPBACK_WORDS=OLDNAME GREPBACK_AT_MOST=1 GREPBACK_COMPARE=any-case; log "OLDNAME: 2 now"
 run "a part" 1 "$P" GREPBACK_WORDS=Name GREPBACK_AT_MOST=2 GREPBACK_COMPARE=part; log "Name: 3 now"
 switch more; run "one more than the base branch" 1 "$P" GREPBACK_BASE=main; out false; log "oldName: 3 now, 2 allowed"; log "file=src/a.py,line=4::One more of it here: oldName"; page "::error::oldName &lt;b&gt;"

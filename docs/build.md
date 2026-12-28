@@ -65,7 +65,7 @@ old-names:
     - wget -q "$from/$file" "$from/SHA256SUMS"
     - grep "  $file\$" SHA256SUMS | sha256sum -c -
     - tar -xzf "$file"
-    - ./grepback getUser --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+    - ./grepback getUser --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --not .gitlab-ci.yml
 ```
 
 Any other build machine works in the same way: the whole history, the program, one line.
@@ -76,13 +76,15 @@ The check reads commits, not open files. So it fits before a push, not before a 
 
 ```
 #!/bin/sh
-grepback getUser --base origin/main
+grepback getUser --base "$(git merge-base HEAD origin/main)"
 ```
+
+`git merge-base` names the commit at which your branch left the main branch. So only what your branch added counts. With `--base origin/main` alone a branch that is some days old can fail although it added nothing, because others have removed some in the meantime. The answer then says so.
 
 ## Good to know
 
 - **The check judges each state by itself.** The picture leaves a file out for its whole stay when it was once too large or had a very long line. The check does not: it asks only what the files are like now. So its number can be higher than that of the picture. The command that `--to` shows already holds the number of the check.
-- **The name in your build file counts, too.** It stands in a file of the project like everywhere else, so `at-most` must count it as well. On the command line you can leave that folder out: `--not .github`. With `base` you need not think of it.
+- **The name in your build file.** The action leaves out the file that runs it, and says so below the answer. On another build machine that file is counted like every other one: leave it out with `--not .gitlab-ci.yml`.
 - Files that are not counted (lock files, copies of other projects) are named below the answer, with number and path, when the word stands there.
 - `-i` ignores upper and lower case, `-p` also finds parts of names (`User` in `getUser`), `-s` finds all words with this start. In the action: `compare: any-case`, `part` or `start`.
 - `--json` gives the same as fields, for your own script.

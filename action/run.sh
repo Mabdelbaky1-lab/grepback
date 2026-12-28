@@ -90,6 +90,8 @@ fi
 ask() { # BASE [MORE OPTIONS]
   local b="$1"; shift
   if [ -n "$b" ]; then set -- --base "$b" "$@"; else set -- --at-most "$at_most" "$@"; fi
+  # The file that runs this check names the word, too. Counted, it would break the first build in which it stands.
+  if [ -n "$flow" ] && [ -f "$file" ]; then set -- --not "$flow" "$@"; fi
   "$program" -C "$folder" $how "$@" --no-color -- "${list[@]}"
 }
 is_there() { ask_git rev-parse -q --verify "$1^{commit}" > /dev/null; }
@@ -129,11 +131,6 @@ if [ $code = 0 ]; then ok=true; title="Grepback: not more than allowed"; else ok
 [ -z "${GITHUB_OUTPUT:-}" ] || echo "ok=$ok" >> "$GITHUB_OUTPUT"
 if [ $code = 1 ]; then
   grep '^MORE  ' "$temp/say" | sed 's/^MORE  //' | while IFS= read -r line; do beside error "$line"; done
-  if [ -n "$flow" ] && [ -f "$file" ]; then
-    for w in "${list[@]}"; do
-      grep -qF -- "$w" "$file" && beside notice "$w also stands in $flow, because this check names it there. That is counted, too."
-    done
-  fi
   # The places in the files, beside the lines of a pull request. The program knows them only when it compares with a base.
   if [ -n "$base" ] && command -v jq > /dev/null; then
     ask "$base" --json 2> /dev/null | jq -r '.words[] | select(.ok|not) | .word as $w | .files[] | .path as $p | .places[][] | select(.hit) | [$p, .line, $w] | @tsv' |
