@@ -43,5 +43,4 @@ runs:
         GREPBACK_COMPARE: ${{ inputs.compare }}
         GREPBACK_FOLDER: ${{ inputs.folder }}
         GREPBACK_PROGRAM: ${{ inputs.program }}
-        GREPBACK_ACTION: ${{ github.action_path }}
-      run: bash "$GREPBACK_ACTION/action/run.sh"
+      run: bash "$GITHUB_ACTION_PATH/action/run.sh"
