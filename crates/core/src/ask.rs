@@ -472,21 +472,34 @@ impl List {
     pub fn tags(&self) -> Result<Vec<Version>, Error> {
         let ours: HashMap<Oid, u32> = (0..self.steps()).map(|k| (self.id(k), k as u32)).collect();
         let mut r = self.repo.reader(1 << 22)?;
+        // Where the branch of a commit beside the main line went off (`None`: nowhere). Many tags stand on one branch, and so
+        // no commit is read twice.
+        let mut passed: HashMap<Oid, Option<u32>> = HashMap::new();
         let mut out = vec![];
         for (name, _) in self.repo.refs() {
             let Some(short) = name.strip_prefix("refs/tags/") else { continue };
             // A tag can name a file or a folder, too. That is no version.
             let Ok(mut id) = self.repo.resolve(&name) else { continue };
-            for back in 0..5000 {
+            let mut way = vec![];
+            let found = loop {
                 if let Some(&step) = ours.get(&id) {
-                    out.push(Version { step, beside: back > 0, name: secret::line(short) });
-                    break;
+                    break Some(step);
                 }
+                if let Some(&known) = passed.get(&id) {
+                    break known;
+                }
+                way.push(id);
                 match self.repo.commit(&mut r, &id)?.parents.first() {
                     Some(q) => id = *q,
-                    None => break,
+                    None => break None,
                 }
+            };
+            if let Some(step) = found {
+                // The tag itself stands on the main line when the way to it is empty.
+                let beside = !way.is_empty() || passed.contains_key(&id);
+                out.push(Version { step, beside, name: secret::line(short) });
             }
+            passed.extend(way.into_iter().map(|c| (c, found)));
         }
         out.sort_unstable();
         Ok(out)

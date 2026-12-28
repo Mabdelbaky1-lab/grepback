@@ -6,6 +6,7 @@ use grepback_core::answer::status;
 use grepback_core::ask::{self, How, Kind, Life};
 use grepback_core::list::{List, Wish};
 use grepback_core::story::{Elsewhere, Still};
+use grepback_core::version::{best, Version};
 use grepback_core::words::Needle;
 use grepback_core::Progress;
 
@@ -365,4 +366,55 @@ fn what_took_its_place() {
         assert_eq!(all.successors("getUser", 1, 9, &p).unwrap(), [("fetchUser".to_string(), 9)]);
         assert_eq!(all.successors("fetchUser", 2, 9, &p).unwrap(), [("loadUser".to_string(), 9)]);
     }
+}
+
+/// Tags on the main line, on a branch, on a branch of that branch, on a line of its own, on a file: git is the judge.
+#[test]
+fn where_each_version_stands() {
+    let lab = Lab::init("versions", &[]);
+    let save = |n: usize| {
+        lab.write("a", format!("word{n}\n").as_bytes());
+        lab.commit(&format!("change {n}"));
+    };
+    (0..2).for_each(save);
+    lab.git(&["tag", "1.0"]);
+    (2..4).for_each(save);
+    lab.git(&["checkout", "-q", "-b", "stable"]);
+    for (n, tag) in ["2.0rc1", "2.0", "2.0.1", "2.0.2"].iter().enumerate() {
+        save(10 + n);
+        lab.git(&["tag", "-a", "-m", "a tag with a text", tag]);
+        if *tag == "2.0" {
+            lab.git(&["checkout", "-q", "-b", "long"]);
+            save(20);
+            lab.git(&["tag", "2.0-long"]);
+            lab.git(&["checkout", "-q", "stable"]);
+        }
+    }
+    lab.git(&["checkout", "-q", "--orphan", "alone"]);
+    save(30);
+    lab.git(&["tag", "0.1-alone"]);
+    lab.git(&["checkout", "-q", "main"]);
+    let blob = lab.git(&["rev-parse", "HEAD:a"]);
+    lab.git(&["tag", "a-file", blob.trim()]);
+    (4..9).for_each(save);
+    lab.git(&["tag", "3.0"]);
+
+    let line: Vec<String> =
+        lab.git(&["rev-list", "--first-parent", "--reverse", "main"]).lines().map(String::from).collect();
+    let mut want = vec![];
+    for tag in lab.git(&["tag"]).lines() {
+        if lab.git(&["cat-file", "-t", &format!("{tag}^{{}}")]).trim() != "commit" {
+            continue;
+        }
+        let way = lab.git(&["rev-list", "--first-parent", tag]);
+        if let Some((back, id)) = way.lines().enumerate().find(|(_, id)| line.iter().any(|x| x == id)) {
+            let step = line.iter().position(|x| x == id).unwrap() as u32;
+            want.push(Version { step, beside: back > 0, name: tag.into() });
+        }
+    }
+    want.sort();
+    assert_eq!(want.len(), 7);
+    assert_eq!(open(&lab).tags().unwrap(), want);
+    let names: Vec<_> = best(&want).into_iter().map(|v| (v.name, v.beside)).collect();
+    assert_eq!(names, [("1.0".into(), false), ("2.0".into(), true), ("3.0".into(), false)]);
 }
