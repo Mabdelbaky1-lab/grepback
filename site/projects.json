@@ -9,7 +9,7 @@
   ],
   "projects": [
     {
-      "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": true, "looked_at": null,
+      "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": true, "looked_at": "2026-12-28",
       "every": "month",
       "note": { "en": "Linux is from 1991. Its history in Git begins in April 2005.", "ar": "بدأ Linux عام 1991، أما سجله في Git فيبدأ في أبريل 2005." },
       "start": ["strncpy", "strscpy"],
@@ -29,13 +29,13 @@
       "words": ["python_2_unicode_compatible", "HttpResponse", "TODO", "XXX", "sqlite3", "Oracle", "mysql", "Jython", "lambda", "asgiref"]
     },
     {
-      "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": true, "looked_at": null,
+      "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": true, "looked_at": "2026-12-28",
       "start": ["componentDidMount", "useEffect"],
       "not": ["AUTHORS", "MAINTAINERS", ".mailmap", ".github", "scripts/authors", "CHANGELOG.md", "CHANGELOG-canary.md", "compiler/CHANGELOG.md", "packages/eslint-plugin-react-hooks/CHANGELOG.md", "packages/react-devtools/CHANGELOG.md", "docs", "fixtures"],
       "words": ["useState", "useFormState useActionState", "Fiber", "Suspense", "hooks", "compiler", "act", "legacy", "class", "jest", "useMemo", "Relay"]
     },
     {
-      "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": true, "looked_at": null,
+      "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": true, "looked_at": "2026-12-28",
       "start": ["distutils"],
       "not": ["Misc/ACKS", "Doc/ACKS", "Doc/ACKS.txt", "Tools/compiler/ACKS", "Lib/idlelib/CREDITS.txt", "Mac/PythonLauncher/English.lproj/Credits.rtf", "Misc/maintainers.rst", ".mailmap", ".github", "Lib/ensurepip/_bundled", "Modules/expat", "Modules/zlib", "Modules/_ctypes/libffi", "Modules/_ctypes/libffi_msvc", "Modules/_ctypes/libffi_osx", "Modules/_ctypes/libffi_arm_wince", "Modules/_decimal/libmpdec", "Modules/_hacl", "Modules/_blake2/impl", "Modules/_sha3/kcp", "Objects/mimalloc", "Include/internal/mimalloc"],
       "words": ["asyncio", "spam", "imp importlib", "cPickle pickle", "pip", "dataclass", "pathlib", "lambda", "match", "telnetlib", "turtle", "nogil"]
