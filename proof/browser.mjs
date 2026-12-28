@@ -11,7 +11,7 @@ export async function browser(kind, folder) {
   b.place = async e => { const r = await b.js(`(()=>{const e=${e};if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`); if (!r) throw Error('nothing to click: ' + e); return r };
   b.click = async (e, rest = 380) => { const [x, y] = Array.isArray(e) ? e : await b.place(e); await b.press(x, y); await sleep(rest) };
   b.button = t => `[...document.querySelectorAll('button')].find(b=>b.textContent===${say(t)})`;
-  b.until = async (e, most = 6000) => { for (const end = Date.now() + most; Date.now() < end; await sleep(25)) if (await b.js(e).catch(() => false)) return true; return false };
+  b.until = async (e, most = 6000) => { for (const end = Date.now() + most; Date.now() < end; await sleep(25)) if (await b.js(`!!(${e})`).catch(() => false)) return true; return false };
   /* opens a page of Grepback and waits until it is ready, or until it says why not */
   b.go = async (url, o = {}) => { await b.open(url, { w: 1440, h: 900, ...o }); await b.until("document.documentElement.dataset.ready==='2'||document.body?.classList.contains('failed')", 8000); await sleep(120) };
   return b;

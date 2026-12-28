@@ -56,7 +56,7 @@ main:has(#wait) .tools,main:has(#wait) section{visibility:hidden}
 .field .rest+input,.field.part input{color:var(--w)}
 .field .drop{z-index:2;position:absolute;inset-inline-start:100%;top:42%;border:0;background:none;color:var(--soft);font-size:22px;line-height:1;min-width:32px;min-height:32px;cursor:pointer}
 /* a word too long for its place beside two others: its beginning stands there */
-.tight .in{grid-template-columns:minmax(0,1fr)}.tight .size{overflow:hidden}.tight input{text-align:start!important;text-overflow:ellipsis}
+.tight{width:var(--room)}.tight .in{width:100%;grid-template-columns:minmax(0,1fr)}.tight .size{overflow:hidden}.tight input{text-align:start!important;text-overflow:ellipsis}
 .side{grid-area:1/1;align-self:end;margin-inline-start:var(--notes,60%);padding-block:6px 20px;padding-inline-end:var(--edge);position:relative}
 .n2 .story,.n3 .story{max-width:62em}
 .long .side{padding-bottom:58px}

@@ -26,9 +26,9 @@ await shot('w1-start');
 const ofParts = await lists(); await b.go(pathToFileURL(path.resolve(one)).href + '?lang=en'); { const o = await lists(); ok('what came and went: the same as in the one file', o === ofParts && o.length > 200, [o, ofParts]) }
 
 /* before anything is here: the same heights */
-how = n => /^(s-|w-)/.test(n) ? { wait: 1500 } : {}; await b.open(base(), { w: 1440, h: 900, early: true }); await b.until("document.getElementById('wait')"); await sleep(900);
+how = n => /^(s-|w-)/.test(n) ? { wait: 2500 } : {}; await b.open(base(), { w: 1440, h: 900, early: true }); await b.until("!!document.getElementById('wait')"); await sleep(900);
 ok('while it loads, the empty layers and a sentence', /Getting the words ready/.test(await js("document.getElementById('stage').innerText")), await js("document.getElementById('stage').innerHTML.slice(0,300)")); const before = await js("document.querySelector('.ground').getBoundingClientRect().top"); await shot('w2-loading');
-await b.until("document.documentElement.dataset.ready==='2'"); const after = await js("document.querySelector('.ground').getBoundingClientRect().top"); ok('the layers stay where they were', Math.abs(before - after) < 1, [before, after]); how = () => ({});
+await b.until("document.documentElement.dataset.ready==='2'", 12000); const after = await js("document.querySelector('.ground').getBoundingClientRect().top"); ok('the layers stay where they were', Math.abs(before - after) < 1, [before, after]); how = () => ({});
 
 /* a word whose part is on its way */
 await go(''); how = n => n[0] === 'w' ? { wait: 1200 } : {}; await click(field, 100); await type('isdigit', 0); await sleep(500);
