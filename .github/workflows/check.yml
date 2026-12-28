@@ -1,0 +1,156 @@
+# Every check of ./check.sh, on the systems for which there is a ready program, and in the browsers that people use.
+name: check
+on:
+  workflow_dispatch:
+  # SWITCHED OFF until the project is public: tools/switch-on.sh takes the word away.
+  #off push:
+  #off   branches: [main]
+  #off pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  RUST: 1.101.0
+defaults:
+  run:
+    shell: bash
+jobs:
+  program:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { computer: ubuntu-24.04, crlf: "false" }
+          - { computer: macos-15, crlf: "false" }
+          - { computer: windows-2025, crlf: "false" }
+          - { computer: windows-2025, crlf: "true" }
+    runs-on: ${{ matrix.computer }}
+    timeout-minutes: 25
+    steps:
+      - name: Line ends as many people have them on Windows
+        env:
+          CRLF: ${{ matrix.crlf }}
+        run: git config --global core.autocrlf "$CRLF"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --component clippy --component rustfmt --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$RUST" >> "$GITHUB_ENV"
+      - name: The project of the examples
+        run: git clone -q --mirror https://github.com/arthurdejong/python-stdnum lab/python-stdnum.git
+      - name: Form, warnings, tests
+        run: |
+          cargo fmt --check
+          cargo clippy --offline --locked --all-targets -- -D warnings
+          cargo test --offline --locked
+          cargo build --offline --locked --release
+      - name: The known answer
+        run: |
+          export XDG_CACHE_HOME="$PWD/lab/cache"
+          target/release/grepback -C lab/python-stdnum.git --tip eca9f52222a97270f7774092e6a7765f6e92eaf1 Boston | tee lab/say.txt
+          grep -qF "Gone 3 May 2026, 526 to 0" lab/say.txt
+      - name: The action, with a word that is gone
+        id: gone
+        uses: ./
+        with:
+          words: Boston
+          at-most: 0
+          folder: lab/python-stdnum.git
+          program: ${{ github.workspace }}/target/release/grepback
+      - name: The action, with a word that is there
+        id: there
+        continue-on-error: true
+        uses: ./
+        with:
+          words: isdigits
+          at-most: 3
+          folder: lab/python-stdnum.git
+          program: ${{ github.workspace }}/target/release/grepback
+      - name: What the action said
+        env:
+          SAID: ${{ steps.gone.outputs.ok }} ${{ steps.there.outputs.ok }} ${{ steps.there.outcome }}
+        run: |
+          echo "$SAID"
+          [ "$SAID" = "true false failure" ]
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --component clippy --component rustfmt --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$RUST" >> "$GITHUB_ENV"
+      - name: The project of the examples
+        run: git clone -q --mirror https://github.com/arthurdejong/python-stdnum lab/python-stdnum.git
+      - name: The engine against git
+        run: bash check.sh engine
+      - name: The program
+        run: bash check.sh program
+      - name: The files for the build machines, and the action with small projects
+        run: bash check.sh machine
+      - name: A history with many files
+        run: |
+          python3 -I proof/invent.py lab/files.git 4000 4
+          XDG_CACHE_HOME="$PWD/lab/cache" python3 -I proof/against_git.py target/release/grepback lab/files.git --steps 20 --words 20
+  browsers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { computer: ubuntu-24.04, browser: chrome }
+          - { computer: ubuntu-24.04, browser: firefox }
+          - { computer: windows-2025, browser: edge }
+          - { computer: macos-15, browser: safari }
+    runs-on: ${{ matrix.computer }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The project of the examples
+        run: git clone -q --mirror https://github.com/arthurdejong/python-stdnum lab/python-stdnum.git
+      - name: Program and page
+        run: |
+          cargo build --offline --locked --release
+          target/release/grepback -C lab/python-stdnum.git --tip eca9f52222a97270f7774092e6a7765f6e92eaf1 --page lab/page.html Boston --title python-stdnum --url https://github.com/arthurdejong/python-stdnum --tales samples/python-stdnum.tsv
+      # In Chrome everything: the numbers, a person with a hundred looks, and the whole site with its proof.
+      - name: The page in Chrome
+        if: matrix.browser == 'chrome'
+        run: bash check.sh page
+      - name: The site with a small project
+        if: matrix.browser == 'chrome'
+        run: bash proof/site.sh python-stdnum
+      # The others have a driver of their own on these computers. Nothing is loaded for it.
+      - name: The page in another browser
+        if: matrix.browser != 'chrome'
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: node proof/webdriver.mjs "$BROWSER" lab/page.html lab/looks
+      - name: The pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.browser }}
+          path: lab/looks
+          if-no-files-found: ignore
+          retention-days: 7
+  oldest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The oldest Rust that clippy.toml promises
+        run: |
+          oldest="$(sed -n 's/^msrv = "\(.*\)"/\1/p' clippy.toml)"
+          rustup toolchain install "$oldest" --profile minimal --no-self-update
+          cargo "+$oldest" build --offline --locked

@@ -1,0 +1,63 @@
+{
+  "about": [
+    "The projects of the ready pages, in the order of the first page. site/make.mjs reads this file.",
+    "on: false waits. looked_at: the day on which the owner looked at the finished page; without it a page is made but never published.",
+    "start: the words with which the page opens. words: more small pages with a picture of their own for links, one entry each.",
+    "not: paths that are not counted. They are named on the page. Lists of people first, then translations and copies of other projects.",
+    "The sentences stand in samples/NAME.tsv: words, tab, English, tab, Arabic. {n} is the highest number of the first word, {u} the same as '12 times'. A sentence says nothing that the numbers could prove wrong."
+  ],
+  "projects": [
+    {
+      "name": "git", "title": "Git", "url": "https://github.com/git/git", "licence": "GPL-2.0-only", "on": true, "looked_at": null,
+      "start": ["sha1", "oid"],
+      "not": [".mailmap", "debian/changelog", "po", "git-gui/po", "gitk-git/po", "subprojects/gitk", "subprojects/git-gui", "sha1dc", "sha1collisiondetection", "compat/regex", "compat/nedmalloc", "compat/fnmatch", "compat/poll", "t/unit-tests/clar", "t/diff-lib"],
+      "words": ["strbuf_addf", "sha1_to_hex", "oid_to_hex", "unsigned", "size_t", "goto", "FIXME", "TODO", "NEEDSWORK", "bash", "tcl", "whitespace"]
+    },
+    {
+      "name": "django", "title": "Django", "url": "https://github.com/django/django", "licence": "BSD-3-Clause", "on": true, "looked_at": null,
+      "start": ["ugettext", "gettext"],
+      "not": ["AUTHORS", "docs/internals/committers.txt", "docs/internals/team.txt", "docs/internals/organization.txt", "django/conf/locale", "django/contrib/admin/locale", "django/contrib/admindocs/locale", "django/contrib/auth/locale", "django/contrib/comments/locale", "django/contrib/contenttypes/locale", "django/contrib/flatpages/locale", "django/contrib/formtools/locale", "django/contrib/gis/locale", "django/contrib/humanize/locale", "django/contrib/localflavor/locale", "django/contrib/messages/locale", "django/contrib/postgres/locale", "django/contrib/redirects/locale", "django/contrib/sessions/locale", "django/contrib/sites/locale", "django/contrib/admin/static/admin/js/jquery.js", "django/contrib/admin/static/admin/js/vendor", "django/contrib/admin/static/admin/css/vendor"],
+      "words": ["python_2_unicode_compatible", "HttpResponse", "TODO", "XXX", "sqlite3", "Oracle", "mysql", "Jython", "lambda", "asgiref"]
+    },
+    {
+      "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": false, "looked_at": null,
+      "start": ["componentWillMount", "useEffect"], "not": ["AUTHORS", ".mailmap", "fixtures"], "words": ["Fiber", "createClass", "mixins", "legacy"]
+    },
+    {
+      "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": false, "looked_at": null,
+      "start": ["strncpy", "strscpy"], "not": ["CREDITS", "MAINTAINERS", ".mailmap"], "words": ["strlcpy", "lock_kernel", "ia64", "kzalloc", "penguin"]
+    },
+    {
+      "name": "python", "title": "Python", "url": "https://github.com/python/cpython", "licence": "PSF-2.0", "on": false, "looked_at": null,
+      "start": ["distutils"], "not": ["Misc/ACKS"], "words": ["asyncio", "spam", "typing"]
+    },
+    {
+      "name": "bitcoin", "title": "Bitcoin Core", "url": "https://github.com/bitcoin/bitcoin", "licence": "MIT", "on": false, "looked_at": null,
+      "start": [], "not": ["src/leveldb", "src/secp256k1", "src/qt/locale", "depends"], "words": []
+    },
+    {
+      "name": "rails", "title": "Ruby on Rails", "url": "https://github.com/rails/rails", "licence": "MIT", "on": false, "looked_at": null,
+      "start": [], "not": ["actioncable/CHANGELOG.md", "actioncable/CHANGELOG", "actionmailbox/CHANGELOG.md", "actionmailbox/CHANGELOG", "actionmailer/CHANGELOG.md", "actionmailer/CHANGELOG", "actionpack/CHANGELOG.md", "actionpack/CHANGELOG", "actiontext/CHANGELOG.md", "actiontext/CHANGELOG", "actionview/CHANGELOG.md", "actionview/CHANGELOG", "activejob/CHANGELOG.md", "activejob/CHANGELOG", "activemodel/CHANGELOG.md", "activemodel/CHANGELOG", "activerecord/CHANGELOG.md", "activerecord/CHANGELOG", "activeresource/CHANGELOG.md", "activeresource/CHANGELOG", "activestorage/CHANGELOG.md", "activestorage/CHANGELOG", "activesupport/CHANGELOG.md", "activesupport/CHANGELOG", "guides/CHANGELOG.md", "guides/CHANGELOG", "railties/CHANGELOG.md", "railties/CHANGELOG"], "words": []
+    },
+    {
+      "name": "node", "title": "Node.js", "url": "https://github.com/nodejs/node", "licence": "MIT", "on": false, "looked_at": null,
+      "start": [], "not": ["AUTHORS", ".mailmap", "deps", "doc/changelogs", "CHANGELOG.md"], "words": []
+    },
+    {
+      "name": "go", "title": "Go", "url": "https://github.com/golang/go", "licence": "BSD-3-Clause", "on": false, "looked_at": null,
+      "start": [], "not": ["AUTHORS", "CONTRIBUTORS"], "words": []
+    },
+    {
+      "name": "rust", "title": "Rust", "url": "https://github.com/rust-lang/rust", "licence": "MIT OR Apache-2.0", "on": false, "looked_at": null,
+      "start": [], "not": [".mailmap", "src/llvm-project"], "words": []
+    },
+    {
+      "name": "typescript", "title": "TypeScript", "url": "https://github.com/microsoft/TypeScript", "licence": "Apache-2.0", "on": false, "looked_at": null,
+      "start": [], "not": ["AUTHORS.md", ".mailmap", "tests/baselines", "lib"], "words": []
+    },
+    {
+      "name": "vscode", "title": "VS Code", "url": "https://github.com/microsoft/vscode", "licence": "MIT", "on": false, "looked_at": null,
+      "start": [], "not": ["ThirdPartyNotices.txt", "cglicenses"], "words": []
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+// Makes the site with the ready pages. No library. .github/workflows/pages.yml runs it once a week; it does the same on any computer:
+//   node site/make.mjs names [NAME ...]        the projects that are switched on, as JSON for GitHub
+//   node site/make.mjs page NAME PAGES         one project: fetches its history, makes PAGES/NAME, and proves it. Wrong: nothing is left there
+//   node site/make.mjs site PAGES OUT [--seen] all together: first page, letters, map. A project that is missing in PAGES keeps its page
+//                                              of last week, taken from the address. --seen: only what the owner has looked at
+// GREPBACK the program (target/release/grepback), PROJECTS (site/projects.json), SOURCES a folder with NAME.git, ADDRESS of the site,
+// LAST address of the site of last week ("none": there was none). Then: node site/look.mjs OUT, and node site/serve.mjs OUT to see it.
+import { execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { chrome } from './chrome.mjs'; import { serve } from './serve.mjs';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(root, ...p), env = process.env;
+const [command, ...rest] = process.argv.slice(2);
+const program = path.resolve(env.GREPBACK || at('target/release/grepback')), sources = path.resolve(env.SOURCES || at('lab/sources')), work = at('lab/site-work');
+const [account, project] = (env.GITHUB_REPOSITORY || 'Mabdelbaky1-lab/grepback').split('/');
+const address = (env.ADDRESS || `https://${account.toLowerCase()}.github.io/${project}/`).replace(/\/*$/, '/'), last = env.LAST === 'none' ? '' : (env.LAST || address).replace(/\/*$/, '/');
+const code = `https://github.com/${account}/${project}`;
+const projects = JSON.parse(fs.readFileSync(path.resolve(env.PROJECTS || at('site/projects.json')), 'utf8')).projects;
+const stop = why => { throw Error(why) };
+for (const p of projects) if (!/^[a-z0-9][a-z0-9-]*$/.test(p.name) || ['ar', 'w', 'look'].includes(p.name) || !p.url.startsWith('https://github.com/')) stop('a name or an address in the list of projects is not allowed: ' + p.name);
+const run = (what, args, more = {}) => execFileSync(what, args, { stdio: ['ignore', 'inherit', 'inherit'], ...more });
+const say = (...l) => { console.log(...l); if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, l.join(' ') + '\n\n') };
+const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text) };
+const sum = b => crypto.createHash('sha256').update(b).digest('hex');
+const all = (dir, from = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(path.join(dir, e.name), from) : [path.relative(from, path.join(dir, e.name)).split(path.sep).join('/')]).sort();
+
+// ---- texts: those of the page, and a few of our own
+const csv = file => { const rows = [[]]; let cell = '', quoted = false; const s = fs.readFileSync(file, 'utf8'); for (let i = 0; i < s.length; i++) { const c = s[i]; if (quoted) { if (c === '"' && s[i + 1] === '"') { cell += '"'; i++ } else if (c === '"') quoted = false; else cell += c } else if (c === '"') quoted = true; else if (c === ',' || c === '\n') { rows.at(-1).push(cell); cell = ''; if (c === '\n') rows.push([]) } else if (c !== '\r') cell += c } return rows.filter(r => r.length === 4).slice(1) };
+const T = { en: {}, ar: {} }; for (const f of ['web/texts.csv', 'site/texts.csv']) for (const [k, en, ar] of csv(at(f))) { T.en[k] = en; T.ar[k] = ar }
+const html = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const t = (lang, key, o = {}) => { const s = T[lang][key] ?? stop('there is no text ' + key); return s.replace(/\{(\w+)\}/g, (m, k) => o[k] === undefined ? m : o[k]) };
+// A word or a name keeps its own direction inside of an Arabic sentence.
+const own = s => `<bdi>${html(s)}</bdi>`, plain = (lang, s) => lang === 'ar' ? `\u2068${s}\u2069` : s;
+const loc = { en: 'en-GB', ar: 'ar-SA-u-ca-gregory-nu-latn' };
+const day = (lang, d, o = { day: 'numeric', month: 'long', year: 'numeric' }) => new Intl.DateTimeFormat(loc[lang], { ...o, timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+const count = (lang, n) => t(lang, 'ch.' + new Intl.PluralRules(lang).select(n), { n: new Intl.NumberFormat(loc[lang]).format(n) });
+const other = { en: 'ar', ar: 'en' }, below = { en: '', ar: 'ar/' }, dir = { en: 'ltr', ar: 'rtl' };
+/** What a link to a page shows in other programs. */
+const tags = (lang, { title, text, page, picture, alt }) => `<link rel="canonical" href="${html(page[lang])}"><link rel="alternate" hreflang="en" href="${html(page.en)}"><link rel="alternate" hreflang="ar" href="${html(page.ar)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Grepback"><meta property="og:locale" content="${lang === 'ar' ? 'ar_SA' : 'en_GB'}"><meta property="og:title" content="${html(title)}"><meta property="og:description" content="${html(text)}"><meta property="og:url" content="${html(page[lang])}"><meta property="og:image" content="${html(picture)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${html(alt)}"><meta name="twitter:card" content="summary_large_image">`;
+const both = p => ({ en: address + p, ar: address + p.replace(/^([a-z0-9-]*\/?)/, (m, a) => a + 'ar/') });
+const query = ws => '#' + ws.map(w => 'w=' + encodeURIComponent(w)).join('&') + (ws.length === 2 ? '&gone=' : '');
+
+// ---- one project
+const split = l => l.split(' ').filter(Boolean);
+function lines(p) { const f = at('samples', p.name + '.tsv'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(l => l.trim()).map(l => l.split('\t')) : [] }
+async function page(p, pages) {
+  const git = path.join(sources, p.name + '.git'), done = path.resolve(pages, p.name), made = path.join(work, p.name), one = path.join(work, p.name + '.html');
+  if (fs.existsSync(done)) stop(done + ' is there already');
+  fs.rmSync(made, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true }); fs.mkdirSync(sources, { recursive: true });
+  if (!fs.existsSync(git)) run('git', ['clone', '-q', '--bare', '--single-branch', p.url, git]);
+  const not = p.not.flatMap(x => ['--not', x]), tales = lines(p), tsv = at('samples', p.name + '.tsv');
+  const options = [...not, '--public', '--licence', p.licence, '--title', p.title, '--url', p.url, ...(tales.length ? ['--tales', tsv] : []), ...p.start.flatMap(w => [w])];
+  // The same page twice: in parts for the web, and as one file, whose numbers are compared with the list and with git.
+  run(program, ['-C', git, '--page', made + '/', ...options]); run(program, ['-C', git, '--page', one, ...options]);
+  const same = path.join(work, p.name + (process.platform === 'win32' ? '.cmd' : '.sh')); fs.writeFileSync(same, `#!/bin/sh\nexec '${program.replace(/'/g, "'\\''")}' "$@" ${not.map(x => `'${x.replace(/'/g, "'\\''")}'`).join(' ')}\n`, { mode: 0o755 });
+  run(process.execPath, [at('proof/page.js'), same, git, one]); run('python3', ['-I', at('tools/parts.py'), 'compare', one, made]);
+  const head = JSON.parse(fs.readFileSync(path.join(made, 'head.json'), 'utf8'));
+  // A page about somebody else's project: no message, no line, and it says whose project it is not.
+  const open = new Function(fs.readFileSync(at('web/reader.js'), 'utf8') + ';return openPage')(), whole = await open(new Uint8Array(Buffer.from(/id="data">([^<]*)</.exec(fs.readFileSync(one, 'utf8'))[1], 'base64')));
+  if (!head.public || head.licence !== p.licence) stop('the page does not say that it is public');
+  if (whole.changes.some(c => c[2]) || Object.keys(whole.last).length) stop('a public page holds messages or lines of code');
+  if (p.start.some(w => !head.start.includes(w))) stop('a word of the start is not in the page: ' + p.start.join(' '));
+  const there = new Set(whole.names), known = ws => ws.length && ws.every(w => there.has(w));
+  const lost = [...tales.map(l => l[0]), ...p.words].filter(l => !known(split(l))); if (lost.length) say(`${p.title}: not in the history, so left out: ${lost.join(', ')}`);
+  const nothing = p.not.filter(x => !head.left.some(l => l[1] === 'asked' && l[0].replace(/\/$/, '') === x)); if (nothing.length) say(`${p.title}: these paths of "not" name nothing: ${nothing.join(', ')}`);
+  // Small pages: the words of the start, of the sentences, and more.
+  const small = new Map(); for (const l of [head.start.join(' '), ...head.tales.map(x => x.w.join(' ')), ...p.words]) { const ws = split(l); if (!known(ws)) continue; let s = ws.join('-'); while ([...small.keys()].some(k => k.toLowerCase() === s.toLowerCase() && small.get(k).join() !== ws.join())) s += '-2'; small.set(s, ws) }
+  const server = await serve(work), c = await chrome(), made_ = [];
+  try {
+    for (const lang of ['en', 'ar']) {
+      const ready = "document.documentElement.dataset.ready==='2'"; if (!await c.open(`${server.address}${p.name}/${below[lang]}`, { until: ready, most: 60000 })) stop('the page did not open: ' + c.faults().join(' '));
+      for (const [s, ws] of small) {
+        await c.js(`location.hash=${JSON.stringify(query(ws))}`);
+        const told = "document.getElementById('story').textContent"; if (!await c.until(`${JSON.stringify(ws)}.every(w=>[...document.querySelectorAll('.field input')].some(i=>i.value===w))&&${told}.length>9&&!document.querySelector('.field.wait')`, 20000)) stop(`${ws.join(' ')} was not drawn`);
+        await c.js('new Promise(r=>setTimeout(r,250))'); const text = (await c.js(told)).replace(/\s+/g, ' ').trim(), picture = Buffer.from((await c.js(`window.grepbackCard(${JSON.stringify(ws)})`)).split(',')[1], 'base64');
+        if (picture.readUInt32BE(16) !== 1200 || picture.readUInt32BE(20) !== 630) stop('a picture has another size than 1200 x 630');
+        const [w, v, x] = ws, to = `${p.name}/${below[lang]}w/${s}/`, title = t(lang, 'word.title' + (ws.length > 1 ? ws.length : ''), { w: plain(lang, w), v: plain(lang, v), x: plain(lang, x), p: plain(lang, p.title) });
+        const web = `${p.name}/${below[lang]}w/${encodeURIComponent(s)}/`, o = { title, text, page: { en: `${address}${p.name}/w/${encodeURIComponent(s)}/`, ar: `${address}${p.name}/ar/w/${encodeURIComponent(s)}/` }, picture: address + web + 'card.png', alt: text };
+        // The first one stands on the first page, too, and there it follows the light or dark setting.
+        const media = value => c.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+        if (s === [...small.keys()][0]) { await media('dark'); put(path.join(work, to, 'dark.png'), Buffer.from((await c.js(`window.grepbackCard(${JSON.stringify(ws)})`)).split(',')[1], 'base64')); await media('light') }
+        put(path.join(work, to, 'card.png'), picture); put(path.join(work, to, 'index.html'), leaf(lang, o, '../../' + query(ws))); if (lang === 'en') made_.push({ slug: s, words: ws });
+      }
+      if (c.faults().length) stop('errors in the page: ' + c.faults().join(' '));
+      // The large page itself, when somebody sends a link to it.
+      const f = path.join(made, below[lang], 'index.html'), text = fs.readFileSync(f, 'utf8'), first = [...small.keys()][0]; if (text.split('</title>').length !== 2) stop('the page has another form than expected');
+      const o = { title: t(lang, 'page.title', { p: plain(lang, p.title) }), text: t(lang, 'lead'), page: { en: `${address}${p.name}/`, ar: `${address}${p.name}/ar/` }, picture: `${address}${p.name}/${below[lang]}w/${encodeURIComponent(first)}/card.png`, alt: first };
+      fs.writeFileSync(f, text.replace('</title>', () => '</title>\n' + tags(lang, o)));
+    }
+  } finally { await c.close(); server.close() }
+  const files = Object.fromEntries(all(made).map(f => { const b = fs.readFileSync(path.join(made, f)); return [f, [b.length, sum(b)]] }));
+  put(path.join(made, 'files.json'), JSON.stringify({ name: p.name, title: p.title, url: p.url, made: new Date().toISOString().slice(0, 10), tip: head.tip, steps: head.steps, from: head.from, to: head.to, small: made_, files }) + '\n');
+  fs.mkdirSync(path.resolve(pages), { recursive: true }); fs.renameSync(made, done);
+  const kb = Math.round(Object.values(files).reduce((n, f) => n + f[0], 0) / 1024), headKb = Math.round(files['head.json'][0] / 1024);
+  say(`${p.title}: ${head.steps} changes, ${head.words} words, ${small.size} small pages in two languages, ${kb} KB, head.json ${headKb} KB. Its proof is right.`);
+}
+/** A small page with a title and a picture of its own. A person is sent on at once; a program that shows links reads the head. */
+const leaf = (lang, o, to) => `<!DOCTYPE html>
+<html lang="${lang}" dir="${dir[lang]}">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="refresh" content="0; url=${html(to)}">
+<title>${html(o.title)} - Grepback</title><meta name="description" content="${html(o.text)}">
+${tags(lang, o)}
+<link rel="icon" href="data:,">
+<style>:root{color-scheme:light dark}body{margin:0 auto;padding:32px 20px;max-width:960px;font:18px/1.5 Georgia,"Geeza Pro",serif}img{width:100%;height:auto}</style>
+<h1>${html(o.title)}</h1><p>${html(o.text)}</p><p><a href="${html(to)}">${html(t(lang, 'word.go'))}</a></p>
+<img src="card.png" width="1200" height="630" alt="">
+</html>
+`;
+
+// ---- all together
+async function keep(p, to) { // the page of last week, file by file, each one compared with its checksum
+  const get = async f => { const r = await fetch(`${last}${p.name}/${f.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(60000) }); return r.ok ? Buffer.from(await r.arrayBuffer()) : null };
+  const list = last && await get('files.json').catch(() => null); if (!list) return null;
+  const old = JSON.parse(list), names = Object.entries(old.files || {}); if (old.name !== p.name || names.some(([f]) => f.startsWith('/') || f.split('/').some(x => x === '..' || x === '') || f.includes('\\'))) stop('the page of last week has a list that is not allowed: ' + p.name);
+  for (const [f, [size, hash]] of names) { const b = await get(f); if (!b || b.length !== size || sum(b) !== hash) stop(`the page of last week is not whole: ${p.name}/${f}`); put(path.join(to, f), b) }
+  put(path.join(to, 'files.json'), list); return old;
+}
+async function site(pages, out, seen) {
+  if (fs.existsSync(out) && fs.readdirSync(out).length) stop(out + ' is not empty');
+  const shown = [];
+  for (const p of projects.filter(p => p.on)) {
+    if (seen && !p.looked_at) { say(`${p.title}: not published, because nobody has looked at it yet (looked_at in site/projects.json)`); continue }
+    const from = path.join(pages, p.name), to = path.join(out, p.name); let m = null;
+    if (fs.existsSync(path.join(from, 'files.json'))) {
+      m = JSON.parse(fs.readFileSync(path.join(from, 'files.json'), 'utf8')); const mine = all(from).filter(f => f !== 'files.json');
+      if (mine.join() !== Object.keys(m.files).sort().join() || mine.some(f => sum(fs.readFileSync(path.join(from, f))) !== m.files[f][1])) stop(`${p.name}: a file is not as it was when it was proved`);
+      fs.cpSync(from, to, { recursive: true });
+    } else { m = await keep(p, to); say(m ? `${p.title}: NEW PAGE FAILED. The page of ${m.made} stays.` : `${p.title}: NEW PAGE FAILED, and there is none of last week. It is left out.`) }
+    if (m) shown.push({ ...p, ...m, files: undefined });
+  }
+  if (!shown.length) stop('there is no page to show');
+  for (const f of ['alyamama-latin.woff2', 'alyamama-arabic.woff2', 'OFL.txt']) { fs.mkdirSync(path.join(out, 'letters'), { recursive: true }); fs.copyFileSync(at('web/fonts', f), path.join(out, 'letters', f)) }
+  for (const f of ['style.css', 'icon-180.png', 'link-en.png', 'link-ar.png']) fs.copyFileSync(at('site/look', f), path.join(out, f)); fs.copyFileSync(at('web/sign.svg'), path.join(out, 'sign.svg'));
+  for (const lang of ['en', 'ar']) { put(path.join(out, below[lang], 'index.html'), home(lang, shown)) }
+  put(path.join(out, '404.html'), none());
+  const map = [both(''), ...shown.flatMap(p => [both(p.name + '/'), ...p.small.map(s => ({ en: `${address}${p.name}/w/${encodeURIComponent(s.slug)}/`, ar: `${address}${p.name}/ar/w/${encodeURIComponent(s.slug)}/` }))])].flatMap(x => [x.en, x.ar]);
+  put(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map(u => `<url><loc>${html(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+  put(path.join(out, 'site.json'), JSON.stringify({ address, made: new Date().toISOString().slice(0, 10), projects: shown.map(p => ({ name: p.name, title: p.title, made: p.made, tip: p.tip, words: p.small.at(-1).words, small: p.small.length })) }) + '\n');
+  const list = all(out), mb = list.reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0) / 1e6; if (mb > 900) stop(`the site has ${Math.round(mb)} MB, and GitHub takes 1,000 at most`);
+  say(`The site: ${shown.map(p => p.title).join(', ')}; ${list.length} files, ${mb.toFixed(1)} MB`);
+}
+const frame = (lang, up, title, more, body) => `<!DOCTYPE html>
+<html lang="${lang}" dir="${dir[lang]}">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>${html(title)}</title><meta name="referrer" content="no-referrer">
+${more}<link rel="icon" href="${up}sign.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${up}icon-180.png"><link rel="stylesheet" href="${up}style.css">
+${body}
+</html>
+`;
+function home(lang, shown) {
+  const up = lang === 'ar' ? '../' : '', year = { month: 'short', year: 'numeric' }, to = p => `${up}${p.name}/${below[lang]}`;
+  const row = (p, i) => { const first = p.small[0];
+    return `<li><a class="picture" href="${to(p)}" tabindex="-1" aria-hidden="true"><picture><source media="(prefers-color-scheme:dark)" srcset="${to(p)}w/${encodeURIComponent(first.slug)}/dark.png"><img src="${to(p)}w/${encodeURIComponent(first.slug)}/card.png" width="1200" height="630" alt=""${i > 1 ? ' loading="lazy"' : ''}></picture></a>
+<div><h2><a href="${to(p)}">${own(p.title)}</a></h2>
+<p class="facts">${t(lang, p.from === p.to ? 'facts1' : 'facts', { n: count(lang, p.steps), a: day(lang, p.from, year), b: day(lang, p.to, year) })}</p>
+<p class="open"><a href="${to(p)}">${t(lang, 'home.open', { p: own(p.title) })}</a></p>
+<p class="words"><span>${t(lang, 'home.for')}</span> ${p.small.slice(0, 6).map(s => `<a href="${to(p)}${html(query(s.words))}">${s.words.map(own).join(' / ')}</a>`).join(' ')}</p>
+<p class="dim">${t(lang, 'home.day', { d: day(lang, p.made), c: `<a href="${html(p.url)}/commit/${html(p.tip)}"><bdi class="code">${html(p.tip.slice(0, 7))}</bdi></a>` })} ${t(lang, 'p.licence', { l: own(p.licence) })}</p></div></li>` };
+  const text = t(lang, 'home.lead'), o = { title: t(lang, 'home.title'), text, page: both(''), picture: `${address}link-${lang}.png`, alt: t(lang, 'home.h1') };
+  return frame(lang, up, t(lang, 'home.title'), `<meta name="description" content="${html(text)}">\n${tags(lang, o)}\n`, `<header><a class="home" href="./"><img src="${up}sign.svg" width="28" height="28" alt=""><span>Grepback</span></a><a class="lang" href="${lang === 'ar' ? '../' : 'ar/'}" hreflang="${other[lang]}" lang="${other[lang]}">${t(lang, 'lang')}</a></header>
+<main><div class="top"><h1>${t(lang, 'home.h1')}</h1><p>${text}</p></div>
+<ul class="projects">
+${shown.map(row).join('\n')}
+</ul>
+<section><h2>${t(lang, 'home.own')}</h2><p>${t(lang, 'own.lead')}</p><dl><dt>grepback useEffect</dt><dd>${t(lang, 'own.a')}</dd><dt>grepback getUser --why</dt><dd>${t(lang, 'own.b')}</dd><dt>grepback getUser --to fetchUser</dt><dd>${t(lang, 'own.c')}</dd><dt>grepback --new v2.1</dt><dd>${t(lang, 'own.d')}</dd></dl>
+<p><a class="button" href="${code}">${t(lang, 'home.get')}</a></p></section></main>
+<footer><p>${t(lang, 'home.names')}</p><p>${t(lang, 'hash')}</p><p>${t(lang, 'foot')}</p></footer>`);
+}
+// GitHub shows this page for every wrong address, however deep it lies, so its links need the whole way.
+const none = () => { const up = new URL(address).pathname; return frame('en', up, T.en['none.title'], '<meta name="robots" content="noindex">\n', `<header><a class="home" href="${up}"><img src="${up}sign.svg" width="28" height="28" alt=""><span>Grepback</span></a></header>
+<main>${['en', 'ar'].map(l => `<div class="top" lang="${l}" dir="${dir[l]}"><h1>${t(l, 'none.title')}</h1><p>${t(l, 'none.lead')}</p><p><a class="button" href="${up}${below[l]}">Grepback</a></p></div>`).join('\n')}</main>`) };
+
+const find = n => projects.find(p => p.name === n) || stop('no project has the name ' + n);
+try {
+  if (command === 'names') console.log(JSON.stringify(rest.length ? rest.map(n => find(n).name) : projects.filter(p => p.on).map(p => p.name)));
+  else if (command === 'page' && rest.length === 2) await page(find(rest[0]), path.resolve(rest[1]));
+  else if (command === 'site' && rest.length >= 2) await site(path.resolve(rest[0]), path.resolve(rest[1]), rest.includes('--seen'));
+  else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 7).join('\n')); process.exit(2) }
+} catch (e) { say('WRONG: ' + e.message); process.exit(1) }

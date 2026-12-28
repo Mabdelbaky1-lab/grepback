@@ -1,0 +1,11 @@
+{
+  "about": ["For trying the whole way on one computer: small public projects. PROJECTS=site/trial.json node site/make.mjs ... ; proof/site.sh does it all. Never published from here."],
+  "projects": [
+    {
+      "name": "python-stdnum", "title": "python-stdnum", "url": "https://github.com/arthurdejong/python-stdnum", "licence": "LGPL-2.1-or-later", "on": true, "looked_at": "2026-12-28",
+      "start": ["Boston"], "not": ["stdnum/oui.dat"], "words": ["ValidationError", "pytest", "Python3 python3"]
+    },
+    { "name": "nomangle", "title": "NoMangle", "url": "https://github.com/Mabdelbaky1-lab/nomangle", "licence": "MIT", "on": true, "looked_at": "2026-12-28", "start": [], "not": [], "words": ["TODO"] },
+    { "name": "zumala", "title": "Zumala", "url": "https://github.com/Mabdelbaky1-lab/zumala", "licence": "MIT", "on": true, "looked_at": null, "start": [], "not": [], "words": [] }
+  ]
+}

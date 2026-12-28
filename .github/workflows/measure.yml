@@ -11,12 +11,14 @@ permissions:
   contents: read
 jobs:
   measure:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Also when the computer itself gives up, the run does not count as failed.
     continue-on-error: true
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build and measure
         continue-on-error: true
         timeout-minutes: 38
@@ -51,7 +53,9 @@ jobs:
           exit 0
       - name: Result
         if: always()
+        env:
+          PROJECTS: ${{ inputs.projects }}
         run: |
           log=$RUNNER_TEMP/log.txt
-          want=$(echo "${{ inputs.projects }}" | wc -w); good=$(grep -c '^PROJECT .* ok$' "$log" || true)
+          want=$(echo "$PROJECTS" | wc -w); good=$(grep -c '^PROJECT .* ok$' "$log" || true)
           if [ "$want" = "$good" ]; then echo "RESULT ok"; else echo "RESULT bad: $good of $want projects are right"; fi
