@@ -138,8 +138,9 @@ def compare(page, folder):
     same("what came and went since a version", since(one[0]["tags"], all_words), parts[0]["since"])
     on_disk = {f for f in os.listdir(folder) if f.endswith(".bin")}
     same("the files", {f + ".bin" for f in parts[0]["files"]}, on_disk)
-    # The blocks of the parts are cut at 24 KB, so that the first picture of a large project stays small on a phone network.
-    if any(len(b) > 40 << 10 for b in parts[1]): bad.append("too large before squeezing: a block of words")
+    # The blocks of the parts are cut at 24 KB, so that the first picture of a large project comes soon on a phone network.
+    # The sizes are guessed as page.rs does it; the last word may go beyond.
+    if any(sum(len(w[0]) // 2 + len(w[1]) + 2 for w in b[:-1]) > 24 << 10 for b in map(list, map(words_of, parts[1]))): bad.append("too large before squeezing: a block of words")
     limit = {"s": 1 << 20, "w": 256 << 10, "l": 256 << 10}
     for f in on_disk:
         blocks = sum(1 for k in ("word_blocks", "step_blocks", "last_blocks") for x in parts[0][k] if parts[0]["files"][x[-3]] + ".bin" == f)
