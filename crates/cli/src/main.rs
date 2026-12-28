@@ -4,6 +4,7 @@
 mod args;
 mod draw;
 mod html;
+mod shell;
 mod was;
 
 use args::{Args, HELP};
@@ -24,7 +25,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 fn main() -> ExitCode {
-    let a = match args::parse(std::env::args().skip(1)) {
+    // A name that is no text (Linux allows it) would end the program without a word.
+    let given: Result<Vec<String>, _> = std::env::args_os().skip(1).map(|x| x.into_string()).collect();
+    let given = given.map_err(|x| format!("this is not text in UTF-8: {}", x.to_string_lossy()));
+    let a = match given.and_then(|g| args::parse(g.into_iter())) {
         Ok(a) => a,
         Err(e) => {
             eprintln!("grepback: {}\nTry grepback --help", secret::plain(&e));
@@ -57,6 +61,11 @@ fn main() -> ExitCode {
 }
 
 /// Opens the list. While it is made, one line shows how far it is, but only for a person.
+/// A variable of the surroundings.
+fn set(name: &str) -> Option<String> {
+    std::env::var_os(name).map(|v| v.to_string_lossy().into_owned())
+}
+
 fn open(a: &Args, p: &Progress) -> Result<List, Error> {
     let wish = Wish {
         tip: a.tip.clone(),
@@ -71,7 +80,8 @@ fn open(a: &Args, p: &Progress) -> Result<List, Error> {
     let dir = a.dir.as_deref().unwrap_or(Path::new("."));
     let done = AtomicBool::new(false);
     std::thread::scope(|s| {
-        if std::io::stderr().is_terminal() {
+        // Only where a line can be taken back.
+        if std::io::stderr().is_terminal() && shell::has_colors(set, cfg!(windows)) {
             s.spawn(|| {
                 let mut shown = false;
                 for k in 0.. {
@@ -99,8 +109,12 @@ fn open(a: &Args, p: &Progress) -> Result<List, Error> {
 
 fn run(a: &Args, out: &mut String) -> Result<u8, Error> {
     let p = a.threads.map_or_else(Progress::default, Progress::new);
-    let color = !a.no_color && !a.ascii && std::env::var_os("NO_COLOR").is_none() && std::io::stdout().is_terminal();
-    let paint = Paint { color, ascii: a.ascii };
+    let (window, windows) = (std::io::stdout().is_terminal(), cfg!(windows));
+    let wanted = !a.no_color && !a.ascii && std::env::var_os("NO_COLOR").is_none();
+    let paint = Paint {
+        color: wanted && window && shell::has_colors(set, windows),
+        ascii: a.ascii || !shell::has_blocks(set, window, windows),
+    };
     let need = |n: std::ops::RangeInclusive<usize>, what: &str| {
         if n.contains(&a.words.len()) {
             Ok(())
@@ -284,16 +298,8 @@ fn head(l: &List, dates: &[i64], left: &str, paint: &Paint) -> String {
     let gap = " ".repeat(draw::WIDE - 3 - right.len() - draw::width(&left));
     format!("\n  {}{gap}{}\n\n", paint.strong(&left), paint.quiet(&right))
 }
-/// One word of a command, so that every shell takes it as it is.
 fn typed(w: &str) -> String {
-    let plain = |c: char| c.is_alphanumeric() || "_-./:,=@+".contains(c);
-    if !w.is_empty() && w.chars().all(plain) {
-        w.to_string()
-    } else if !w.contains(['"', '$', '`', '\\', '!']) {
-        format!("\"{w}\"")
-    } else {
-        format!("'{}'", w.replace('\'', "'\\''"))
-    }
+    shell::typed(w, cfg!(windows))
 }
 /// The next command: the same project, the same files and the same way to compare. Without them it would answer another
 /// question. `word` can be empty.
@@ -429,7 +435,7 @@ fn never(
         let mut open = vec![];
         if !e.branches_searched {
             open.push(format!(
-                "Merged branches have too many commits to search them now: {}",
+                "Merged branches could not all be searched. This may take long: {}",
                 again(a, &f.asked, "--commits")
             ));
         }
@@ -901,7 +907,7 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
     // A page must never overwrite something else by a slip of the hand.
     let end = file.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     // `--page DIR/`: many files for the web.
-    let parts = file.as_os_str().to_string_lossy().ends_with(['/', std::path::MAIN_SEPARATOR]);
+    let parts = shell::is_folder(&file.to_string_lossy(), cfg!(windows));
     if !parts && !["html", "htm", "page"].contains(&end.as_str()) {
         return Err(Error::Question(format!("{shown} is no name for a page. It must end with .html")));
     }
@@ -940,9 +946,11 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
         most,
     };
     if parts {
-        // To do (C): write these files into the folder. PLAN.md, chapter 5, says into which one.
-        let _files = [page::make_parts(l, &o, p)?, html::web(&o)?].concat();
-        return grepback_core::not_yet("--page FOLDER/");
+        // Before the long work: can the page go there at all?
+        may_fill(file)?;
+        let files = [page::make_parts(l, &o, p)?, html::web(&o)?].concat();
+        *out += &fill(file, &files)?;
+        return Ok(0);
     }
     let data = page::make(l, &o, p)?;
     let whole = if end == "page" { data } else { html::page(&o.name, &data) };
@@ -957,9 +965,111 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
     *out += &format!("{shown} ({:.1} MB). Open it in any browser.\n", whole.len() as f64 / 1e6);
     Ok(0)
 }
+/// The folder of a page in parts, without the sign at its end: with it a link would look like the folder it leads to.
+fn bare(dir: &Path) -> std::path::PathBuf {
+    dir.components().collect()
+}
+/// May a page be put into this folder? Yes when it is not there yet, when it is empty, or when it holds a page of its own.
+fn may_fill(dir: &Path) -> Result<(), Error> {
+    let shown = secret::plain(&dir.display().to_string());
+    let no = |why: &str| Err(Error::Question(format!("{shown} {why}. Take another name")));
+    let dir = bare(dir);
+    if dir.file_name().is_none() {
+        return no("is no name for a new folder");
+    }
+    match std::fs::symlink_metadata(&dir) {
+        Err(_) => return Ok(()),
+        Ok(m) if !m.is_dir() => return no("is a link or a file"),
+        Ok(_) => {}
+    }
+    let head = dir.join("head.json");
+    let real = std::fs::symlink_metadata(&head).is_ok_and(|m| m.is_file());
+    let text = if real { std::fs::read_to_string(&head).unwrap_or_default() } else { String::new() };
+    if text.starts_with("{\"form\":") && text.contains("\"parts\":true") {
+        return Ok(());
+    }
+    // A run that was stopped leaves parts, but no head.
+    let part = |name: &str| {
+        let name = name.trim_end_matches(".bin").trim_start_matches(['s', 'w', 'l']).trim_start_matches('-');
+        name.len() == 16 && name.bytes().all(|b| b.is_ascii_hexdigit())
+    };
+    let ours = |name: String| name.ends_with(".bin") && part(&name) || name.starts_with('.') && name.ends_with(".half");
+    let all = std::fs::read_dir(&dir).map_err(|e| Error::Io(format!("{shown}: {e}")))?;
+    if all.flatten().all(|e| ours(e.file_name().to_string_lossy().into_owned())) {
+        return Ok(());
+    }
+    no("holds something that was not made by grepback")
+}
+/// Writes the files of a page into its folder. Nothing is deleted, and nothing of somebody else is written over: a file
+/// whose name changes with its content is either there already, or it is not.
+fn fill(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<String, Error> {
+    may_fill(dir)?;
+    let shown = secret::plain(&dir.display().to_string());
+    let dir = bare(dir);
+    let io = |p: &Path, e: std::io::Error| Error::Io(format!("{}: {e}", secret::plain(&p.display().to_string())));
+    std::fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
+    // First look at everything, then write.
+    let mut todo = vec![];
+    for (name, data) in files {
+        let path = dir.join(name);
+        for above in path.ancestors().skip(1).take_while(|p| *p != dir) {
+            if std::fs::symlink_metadata(above).is_ok_and(|m| !m.is_dir()) {
+                return Err(Error::Question(format!("{} is a link or a file", above.display())));
+            }
+        }
+        // The two that keep their name, and the pages. All others are new when they are different.
+        let last = if name == "head.json" { 1 } else { 2 * name.ends_with(".html") as u8 };
+        match std::fs::symlink_metadata(&path) {
+            Err(_) => {}
+            Ok(m) if !m.is_file() => return Err(Error::Question(format!("{} is a link or a folder", path.display()))),
+            Ok(_) => {
+                let old = std::fs::read(&path).map_err(|e| io(&path, e))?;
+                if old == *data {
+                    continue;
+                }
+                let page = String::from_utf8_lossy(&old[..old.len().min(4000)]).contains("Grepback</title>");
+                if last == 0 || last == 2 && !page {
+                    return Err(Error::Question(format!("{} was not made by grepback", path.display())));
+                }
+            }
+        }
+        todo.push((last, path, data));
+    }
+    // The parts first, then the head that names them, then the pages: whoever looks in between sees a whole page.
+    todo.sort_by_key(|t| t.0);
+    for (_, path, data) in &todo {
+        let folder = path.parent().unwrap_or(&dir);
+        std::fs::create_dir_all(folder).map_err(|e| io(folder, e))?;
+        let half = folder.join(format!(".{}.half", list::new_name()));
+        let done = index::new_file(&half)?.write_all(data).and_then(|()| std::fs::rename(&half, path));
+        if let Err(e) = done {
+            let _ = std::fs::remove_file(&half);
+            return Err(io(path, e));
+        }
+    }
+    let known = |name: &str| files.iter().any(|f| f.0 == name);
+    let old =
+        std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+    let old = old.filter(|n| n.ends_with(".bin") && !known(n)).count();
+    let size = files.iter().map(|f| f.1.len()).sum::<usize>() as f64 / 1e6;
+    let mut say = format!(
+        "{shown} ({}, {size:.1} MB). Put the whole folder on a web server.\n",
+        count(files.len() as i64, "file")
+    );
+    if old > 0 {
+        say += &format!(
+            "{} of an older page and still there. Nothing needs that any more.\n",
+            if old == 1 { "1 part is".into() } else { format!("{old} parts are") }
+        );
+    }
+    Ok(say)
+}
+
 /// A line for each picture: words with spaces between them, a tab, the sentence in English, a tab, the one in Arabic.
 fn tales(file: &Path) -> Result<Vec<Tale>, Error> {
     let text = std::fs::read_to_string(file).map_err(|e| Error::Io(format!("{}: {e}", file.display())))?;
+    // The editor of Windows puts a sign before the first letter.
+    let text = text.trim_start_matches('\u{feff}');
     let one = |(k, l): (usize, &str)| {
         let part: Vec<&str> = l.split('\t').collect();
         match part[..] {
@@ -979,4 +1089,67 @@ fn forget(a: &Args, out: &mut String) -> Result<u8, Error> {
     let n = list::delete(&folder)?;
     *out += &format!("{} deleted in {}\n", count(n as i64, "file"), secret::plain(&folder.display().to_string()));
     Ok(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn page_of(text: &str) -> Vec<(String, Vec<u8>)> {
+        let part = format!("w-{:0>16}.bin", text.len());
+        [
+            ("index.html", "<title>x - Grepback</title>".to_string() + text),
+            ("ar/index.html", "<title>x - Grepback</title>".to_string() + text),
+            ("head.json", format!("{{\"form\":2,\"parts\":true,\"files\":[\"{part}\"]}}")),
+            (&part, text.to_string()),
+        ]
+        .map(|(n, d)| (n.to_string(), d.into_bytes()))
+        .to_vec()
+    }
+    /// A page in parts goes only into a new folder or over a page of its own, and deletes nothing.
+    #[test]
+    fn a_folder_is_filled_with_care() {
+        let lab = std::env::temp_dir().join(format!("grepback-fill-{}", list::new_name()));
+        let at = |s: &str| lab.join(s);
+        let dir = |s: &str| std::path::PathBuf::from(format!("{}/", at(s).display()));
+        // New, also with a folder above it that is not there.
+        let say = fill(&dir("web/one"), &page_of("a")).unwrap();
+        assert!(say.contains("(4 files, 0.0 MB)") && !say.contains("an older page"), "{say}");
+        assert_eq!(fs::read_dir(at("web/one")).unwrap().count(), 4, "no half file is left");
+        // Something of the owner that stands beside it stays, and the parts of last week, too.
+        fs::write(at("web/one/CNAME"), "example.org").unwrap();
+        let say = fill(&dir("web/one"), &page_of("bb")).unwrap();
+        assert!(say.contains("1 part is of an older page"), "{say}");
+        assert!(fs::read_to_string(at("web/one/index.html")).unwrap().ends_with("bb"));
+        assert_eq!(fs::read_to_string(at("web/one/CNAME")).unwrap(), "example.org");
+        assert!(at("web/one/w-0000000000000001.bin").exists());
+        // A page of somebody else in it is not touched, and nothing else is written then.
+        fs::write(at("web/one/ar/index.html"), "mine").unwrap();
+        assert!(fill(&dir("web/one"), &page_of("ccc")).is_err());
+        assert!(fs::read_to_string(at("web/one/index.html")).unwrap().ends_with("bb"));
+        // Empty, or left by a run that was stopped: fine. Anything else: not.
+        fs::create_dir_all(at("empty")).unwrap();
+        fs::write(at("empty/w-0000000000000003.bin"), "ccc").unwrap();
+        assert!(fill(&dir("empty"), &page_of("ccc")).is_ok());
+        fs::create_dir_all(at("mine")).unwrap();
+        fs::write(at("mine/notes.bin"), "x").unwrap();
+        assert!(fill(&dir("mine"), &page_of("a")).unwrap_err().to_string().contains("not made by grepback"));
+        fs::write(at("mine/head.json"), "{\"name\":1}").unwrap();
+        assert!(fill(&dir("mine"), &page_of("a")).is_err());
+        assert_eq!(fs::read_dir(at("mine")).unwrap().count(), 2);
+        assert!(may_fill(Path::new("/")).is_err() && may_fill(Path::new("./")).is_err());
+        #[cfg(unix)]
+        {
+            // The folder is a link, also when the name ends with a sign that follows it; a folder in it is a link.
+            std::os::unix::fs::symlink(at("mine"), at("link")).unwrap();
+            assert!(fill(&dir("link"), &page_of("a")).unwrap_err().to_string().contains("is a link"));
+            fill(&dir("two"), &page_of("a")).unwrap();
+            fs::remove_dir_all(at("two/ar")).unwrap();
+            std::os::unix::fs::symlink(at("mine"), at("two/ar")).unwrap();
+            assert!(fill(&dir("two"), &page_of("bb")).is_err());
+            assert_eq!(fs::read_dir(at("mine")).unwrap().count(), 2);
+        }
+        fs::remove_dir_all(lab).unwrap();
+    }
 }

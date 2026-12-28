@@ -146,6 +146,8 @@ fn has_no_way_out() {
         let part = root.join(name);
         for e in std::fs::read_dir(part.join("src")).unwrap().flatten() {
             let text = std::fs::read_to_string(e.path()).unwrap();
+            // The tests stand at the end of a file and are not in the program. They make folders to be tried in.
+            let text = text.split("\n#[cfg(test)]\n").next().unwrap();
             let file = format!("{name}/{}", e.file_name().to_string_lossy());
             for word in
                 ["std::net", "net::", "Command", "process::Child", "extern \"", "unsafe {", "TcpStream", "UnixStream"]
@@ -446,7 +448,7 @@ fn a_short_answer_says_only_what_is_known() {
     save("Bring it back");
     // On a branch: something that is thrown away again, and the reason why `newName` goes.
     git(&dir, &["checkout", "-qb", "side"]);
-    put("b", "redisClient\n");
+    put("b", "redisClient libOnly\n");
     save("Try redis");
     put("b", "nothing\n");
     save("It was too slow");
@@ -482,7 +484,12 @@ fn a_short_answer_says_only_what_is_known() {
         &["gone since", "still stands in files that are not counted: 1 time, for example in vendor/x.c"],
     );
     has(&["redisClient"], 0, &["only tried on a side branch", "Try redis", "It was too slow", "--commits"]);
-    has(&["libOnly"], 0, &["only in files that are not counted: 1 time now", "vendor/x.c", "--left-out"]);
+    // In a file that is not counted, and tried on a branch: both are said, what is there now comes first.
+    has(
+        &["libOnly"],
+        0,
+        &["only in files that are not counted: 1 time now", "vendor/x.c", "Also tried on a side branch"],
+    );
     has(&["zebra"], 1, &["zebra: never here.", "on no merged branch"]);
     has(&["zebra", "--only", "vendor"], 1, &["below these paths", "Only files below vendor were counted"]);
     has(&["stays newName"], 0, &["\"stays newName\": gone since"]);

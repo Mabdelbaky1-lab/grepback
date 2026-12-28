@@ -1,6 +1,7 @@
 //! The command line. The first thing that is typed is always a word: `grepback new` shows the life of the word "new".
 //! Everything else starts with a dash.
 
+use crate::shell::below;
 use grepback_core::ask::How;
 use grepback_core::skip::{Reason, Skip, REASONS};
 use std::path::PathBuf;
@@ -150,8 +151,8 @@ pub fn parse(given: impl Iterator<Item = String>) -> Result<Args, String> {
             "-s" | "--start" => a.how = How::Start,
             "-C" => a.dir = Some(need()?.into()),
             "--tip" => a.tip = need()?,
-            "--only" => a.only.push(need()?.trim_start_matches("./").to_string()),
-            "--not" => a.not.push(need()?.trim_start_matches("./").to_string()),
+            "--only" => a.only.push(below(&need()?, cfg!(windows))),
+            "--not" => a.not.push(below(&need()?, cfg!(windows))),
             "--with" | "--without" => {
                 for kind in need()?.split(',') {
                     let r = REASONS.into_iter().find(|r| r.key() == kind && *r != Reason::Asked);
@@ -193,6 +194,18 @@ pub fn parse(given: impl Iterator<Item = String>) -> Result<Args, String> {
             return Err(format!("{name} takes no value"));
         }
     }
+    // Without a page these would be thrown away without a word.
+    let of_page = [
+        ("--public", a.public),
+        ("--licence", a.licence.is_some()),
+        ("--title", a.title.is_some()),
+        ("--url", a.url.is_some()),
+        ("--link", a.link.is_some()),
+        ("--tales", a.tales.is_some()),
+    ];
+    if let Some((name, _)) = of_page.iter().find(|x| x.1 && a.command != "page") {
+        return Err(format!("{name} belongs to --page: grepback --page FILE.html {name} ..."));
+    }
     Ok(a)
 }
 
@@ -232,6 +245,9 @@ mod tests {
             "a --with asked",
             "a --was --why",
             "a --not",
+            "a --public",
+            "a --why --licence MIT",
+            "--new --title x",
             "--nonsense",
             "a --tip",
             "a --with cats",

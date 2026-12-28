@@ -107,34 +107,42 @@ fn example(path: &str) -> String {
 /// was looked at. Gives the question that tells more.
 fn nowhere(l: &List, dates: &[i64], word: &str, e: &Elsewhere, say: &mut Lines) -> &'static str {
     let day = |s: u32| date(dates[s as usize]);
+    let there = e.outside.as_ref().is_some_and(|o| o.left.is_none());
+    let mut lines = [vec![], vec![]];
     if let Some(b) = &e.branch {
-        say.must(format!("{word}: only tried on a side branch, never in the counted files of the main line."));
+        lines[1].push(if there {
+            "Also tried on a side branch, and thrown away there.".to_string()
+        } else {
+            format!("{word}: only tried on a side branch, never in the counted files of the main line.")
+        });
         let step = |s: &Step| format!("{} by {}: {}", date(s.date), &s.id.short()[..7], said(&secret::line(&s.title)));
-        say.must(format!("Came {}", step(&b.came)));
-        say.must(match &b.left {
+        lines[1].push(format!("Came {}", step(&b.came)));
+        lines[1].push(match &b.left {
             Some(s) => format!("Went {}", step(s)),
             None => "The merge did not bring it.".into(),
         });
     }
     if let Some(o) = &e.outside {
-        let word = if e.branch.is_some() { "On the main line" } else { word };
+        let word = if e.branch.is_some() && !there { "On the main line" } else { word };
         let old = l.cut() && o.first == 0;
-        say.must(match o.left {
+        let path = example(&o.path);
+        lines[0].push(match o.left {
             None => {
                 let from = if old { "older than this copy".into() } else { format!("since {}", day(o.first)) };
-                format!("{word}: only in files that are not counted: {} now, {from}{}.", times(o.now), example(&o.path))
+                format!("{word}: only in files that are not counted: {} now, {from}{path}.", times(o.now))
             }
             Some(left) => {
                 let from =
                     if old { "It is older than this copy".into() } else { format!("Here from {}", day(o.first)) };
-                format!(
-                    "{word}: gone since {}. {from}, only in files that are not counted{}.",
-                    day(left),
-                    example(&o.path)
-                )
+                format!("{word}: gone since {}. {from}, only in files that are not counted{path}.", day(left))
             }
         });
     }
+    // What is there now comes first.
+    if !there {
+        lines.swap(0, 1);
+    }
+    lines.into_iter().flatten().for_each(|s| say.must(s));
     if e.branch.is_some() {
         return "--commits";
     }
@@ -157,12 +165,12 @@ fn nowhere(l: &List, dates: &[i64], word: &str, e: &Elsewhere, say: &mut Lines) 
     say.must(format!("{word}: not found in the counted files of the {steps} of the main line."));
     let mut open = vec![];
     if !e.branches_searched {
-        open.push("merged branches (too many commits)");
+        open.push("all merged branches");
     }
     if !e.outside_searched {
         open.push("all files that are not counted");
     }
-    say.must(format!("Not looked at: {}.", open.join(", ")));
+    say.must(format!("Could not be searched: {}.", open.join(", ")));
     if e.branches_searched {
         "--left-out"
     } else {
