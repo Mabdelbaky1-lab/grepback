@@ -1,1 +1,2 @@
-msrv = "1.87.0"
+# The oldest Rust that builds this. Clippy names every function that is younger, so the number stays true without that Rust on this computer.
+msrv = "1.82.0"

@@ -28,7 +28,7 @@ h2{margin:0 0 4px;font-size:clamp(30px,3.4vw,46px);line-height:1.2;font-weight:8
 .projects h2 a{text-decoration:none}.projects h2 a:hover{text-decoration:underline}
 .projects p{margin:0 0 14px;max-width:34em}
 .open a{font-weight:700}
-.words{display:flex;flex-wrap:wrap;gap:0 18px}
+.words{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 18px}
 .words a{padding:4px 0;font-variant-ligatures:none;overflow-wrap:anywhere}
 .words span,.projects .dim{font-size:16px}
 section{padding:clamp(40px,6vw,80px) var(--edge) 0}
