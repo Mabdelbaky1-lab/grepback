@@ -3,25 +3,25 @@
     "The projects of the ready pages, in the order of the first page. site/make.mjs reads this file.",
     "on: false waits. looked_at: the day on which the owner looked at the finished page; without it a page is made but never published.",
     "start: the words with which the page opens. words: more small pages with a picture of their own for links, one entry each.",
-    "not: paths that are not counted. They are named on the page. Lists of people first, then translations and copies of other projects.",
+    "not: paths that are not counted. They are named on the page. Lists of people first (also .github: it names accounts), then translations and copies of other projects.",
     "The sentences stand in samples/NAME.tsv: words, tab, English, tab, Arabic. {n} is the highest number of the first word, {u} the same as '12 times'. A sentence says nothing that the numbers could prove wrong."
   ],
   "projects": [
     {
       "name": "git", "title": "Git", "url": "https://github.com/git/git", "licence": "GPL-2.0-only", "on": true, "looked_at": null,
       "start": ["sha1", "oid"],
-      "not": [".mailmap", "debian/changelog", "po", "git-gui/po", "gitk-git/po", "sha1dc", "compat/regex", "compat/nedmalloc", "compat/fnmatch", "compat/poll", "t/unit-tests/clar", "t/diff-lib"],
+      "not": [".mailmap", ".github", "debian/changelog", "po", "git-gui/po", "gitk-git/po", "sha1dc", "compat/regex", "compat/nedmalloc", "compat/fnmatch", "compat/poll", "t/unit-tests/clar", "t/diff-lib"],
       "words": ["sha256", "reflog", "unsigned size_t", "strbuf_addf", "FIXME", "bash", "tcl", "whitespace", "dircache", "BitKeeper", "index", "merge"]
     },
     {
       "name": "django", "title": "Django", "url": "https://github.com/django/django", "licence": "BSD-3-Clause", "on": true, "looked_at": null,
       "start": ["ugettext", "gettext"],
-      "not": ["AUTHORS", "docs/internals/committers.txt", "docs/internals/team.txt", "docs/internals/organization.txt", "django/conf/locale", "django/contrib/admin/locale", "django/contrib/admindocs/locale", "django/contrib/auth/locale", "django/contrib/comments/locale", "django/contrib/contenttypes/locale", "django/contrib/flatpages/locale", "django/contrib/formtools/locale", "django/contrib/gis/locale", "django/contrib/humanize/locale", "django/contrib/localflavor/locale", "django/contrib/messages/locale", "django/contrib/postgres/locale", "django/contrib/redirects/locale", "django/contrib/sessions/locale", "django/contrib/sites/locale", "django/contrib/admin/static/admin/js/jquery.js", "django/contrib/admin/static/admin/js/vendor", "django/contrib/admin/static/admin/css/vendor"],
+      "not": ["AUTHORS", ".github", "docs/internals/committers.txt", "docs/internals/team.txt", "docs/internals/organization.txt", "django/conf/locale", "django/contrib/admin/locale", "django/contrib/admindocs/locale", "django/contrib/auth/locale", "django/contrib/comments/locale", "django/contrib/contenttypes/locale", "django/contrib/flatpages/locale", "django/contrib/formtools/locale", "django/contrib/gis/locale", "django/contrib/humanize/locale", "django/contrib/localflavor/locale", "django/contrib/messages/locale", "django/contrib/postgres/locale", "django/contrib/redirects/locale", "django/contrib/sessions/locale", "django/contrib/sites/locale", "django/contrib/admin/static/admin/js/jquery.js", "django/contrib/admin/static/admin/js/vendor", "django/contrib/admin/static/admin/css/vendor"],
       "words": ["python_2_unicode_compatible", "HttpResponse", "TODO", "XXX", "sqlite3", "Oracle", "mysql", "Jython", "lambda", "asgiref"]
     },
     {
       "name": "react", "title": "React", "url": "https://github.com/react/react", "licence": "MIT", "on": false, "looked_at": null,
-      "start": ["componentWillMount", "useEffect"], "not": ["AUTHORS", ".mailmap", "fixtures"], "words": ["Fiber", "createClass", "mixins", "legacy"]
+      "start": ["componentWillMount", "useEffect"], "not": ["AUTHORS", ".mailmap", ".github", "fixtures"], "words": ["Fiber", "createClass", "mixins", "legacy"]
     },
     {
       "name": "linux", "title": "Linux", "url": "https://github.com/torvalds/linux", "licence": "GPL-2.0 WITH Linux-syscall-note", "on": false, "looked_at": null,
