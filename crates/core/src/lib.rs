@@ -94,7 +94,9 @@ impl Progress {
     /// What it does now, how much of it is done, how much there is.
     pub fn now(&self) -> (&'static str, usize, usize) {
         let stage = *self.stage.lock().unwrap_or_else(|e| e.into_inner());
-        (stage, self.done.load(Ordering::Relaxed), self.all.load(Ordering::Relaxed))
+        let all = self.all.load(Ordering::Relaxed);
+        // Another part of the work may begin between these two looks.
+        (stage, self.done.load(Ordering::Relaxed).min(all), all)
     }
 }
 
