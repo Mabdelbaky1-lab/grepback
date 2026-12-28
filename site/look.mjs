@@ -5,7 +5,7 @@ const [, , folder, pictures = ''] = process.argv, info = JSON.parse(fs.readFileS
 // A project on GitHub lies below /grepback/, so the trial does it, too: a link to "/" by mistake would be found here.
 const way = new URL(info.address).pathname, holder = fs.mkdtempSync(path.join(path.resolve(folder, '..'), 'look-')); let top = holder;
 if (way !== '/') { const parts = way.split('/').filter(Boolean); for (const p of parts.slice(0, -1)) { top = path.join(top, p); fs.mkdirSync(top) } fs.symlinkSync(path.resolve(folder), path.join(top, parts.at(-1)), 'junction') }
-const s = await serve(way === '/' ? folder : holder).catch(e => { throw e }), at = s.address + way.slice(1), real = u => u.startsWith(info.address) ? at + u.slice(info.address.length) : u;
+const s = await serve(way === '/' ? folder : holder, 0, way), at = s.address + way.slice(1), real = u => u.startsWith(info.address) ? at + u.slice(info.address.length) : u;
 let bad = 0, looks = 0; const ok = (what, yes, seen) => { looks++; if (!yes) { bad++; console.log('WRONG  ' + what + ': ' + JSON.stringify(seen)) } else if (!/^quiet /.test(what)) console.log('ok     ' + what) };
 const all = (d, f = d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(path.join(d, e.name), f) : [path.relative(f, path.join(d, e.name)).split(path.sep).join('/')]);
 const c = await chrome(), shot = async (n, full) => { if (pictures) await c.picture(path.join(pictures, n + '.png'), full) };
