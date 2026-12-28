@@ -2,10 +2,9 @@
 name: check
 on:
   workflow_dispatch:
-  # SWITCHED OFF until the project is public: tools/switch-on.sh takes the word away.
-  #off push:
-  #off   branches: [main]
-  #off pull_request:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 concurrency:

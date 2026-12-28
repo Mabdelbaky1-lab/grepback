@@ -14,9 +14,8 @@ on:
         description: "publish what was looked at (else it is only made, to look at it)"
         type: boolean
         default: false
-  # SWITCHED OFF until the project is public: tools/switch-on.sh takes the word away.
-  #off schedule:
-  #off   - cron: "17 3 * * 1" # Monday, 03:17 UTC
+  schedule:
+    - cron: "17 3 * * 1" # Monday, 03:17 UTC
 permissions:
   contents: read
 concurrency:

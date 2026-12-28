@@ -3,9 +3,8 @@
 name: release
 on:
   workflow_dispatch:
-  # SWITCHED OFF until the project is public: tools/switch-on.sh takes the word away.
-  #off push:
-  #off   tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 permissions: {}
 concurrency:
   group: release

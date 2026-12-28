@@ -2,7 +2,7 @@
 
 The program, the page and the action have one version. What a version cannot do yet stands in its last lines.
 
-## 1.0.0 (not released yet)
+## 1.0.0 (2026-12-28)
 
 The first version.
 
@@ -15,4 +15,4 @@ The first version.
 - `--page`: the whole history as one page for any browser, in English and Arabic; `--page FOLDER/` writes it in parts for the web, `--public` without messages and lines
 - `--not`: leave out paths on purpose, always named
 
-Not tried yet: Windows, Linux and Macs with an Intel chip, a real phone, a screen reader.
+Tried on Windows, Linux and Mac, and in Chrome, Firefox, Edge and Safari. Not tried yet: a real phone, a screen reader.
