@@ -175,7 +175,8 @@ impl Repo {
         }
         Ok(c)
     }
-    fn peel(&self, r: &mut Reader, mut id: Oid) -> Result<Oid> {
+    /// The commit that a tag names, or the commit itself.
+    pub fn peel(&self, r: &mut Reader, mut id: Oid) -> Result<Oid> {
         for _ in 0..10 {
             let (kind, data) = r.by_name(&id)?;
             match kind {

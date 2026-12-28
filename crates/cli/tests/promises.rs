@@ -507,6 +507,31 @@ fn a_short_answer_says_only_what_is_known() {
         &["only in files that are not counted: 1 time now", "vendor/x.c", "Also tried on a side branch"],
     );
     has(&["zebra"], 1, &["zebra: never here.", "on no merged branch"]);
+    // A branch that nobody has merged yet: the word is not "never" there, and the proposed command finds it.
+    git(&dir, &["checkout", "-qb", "feature"]);
+    put("d", "waitingName\n");
+    save("Wait for a review");
+    git(&dir, &["checkout", "-q", "main"]);
+    let text = has(
+        &["waitingName"],
+        0,
+        &[
+            "not in this history, only on feature, which is not merged into it, 1 time there now.",
+            "Wait for a review",
+            "--tip feature waitingName --was",
+        ],
+    );
+    assert!(!text.contains("never") && !text.contains("Went"), "{text}");
+    has(&["waitingName", "--tip", "feature"], 0, &["here now, 1 time"]);
+    let (_, json) = ask(&["waitingName", "--json"]);
+    assert!(
+        json.contains("\"only_on_branches\"") && json.contains("\"not_merged\":{\"name\":\"feature\",\"now\":1}"),
+        "{json}"
+    );
+    let (code, text) = grepback(&dir, &["waitingName"]);
+    assert!(code == Some(1) && text.contains("on feature, which is not merged"), "{text}");
+    has(&["zebra"], 1, &["zebra: never here.", "on no branch, merged or not"]);
+    git(&dir, &["branch", "-qD", "feature"]);
     has(&["zebra", "--only", "vendor"], 1, &["below these paths", "Only files below vendor were counted"]);
     has(&["stays newName"], 0, &["\"stays newName\": gone since"]);
     has(&["CACHE", "-i"], 0, &["here now"]);
@@ -623,4 +648,70 @@ fn a_page_in_parts_goes_into_its_folder() {
     for d in [dir, out] {
         let _ = std::fs::remove_dir_all(d);
     }
+}
+
+/// Merges are not in the list of commits. When somebody wrote into one, the list alone would tell another story.
+#[test]
+fn a_merge_that_took_a_word_out_is_not_hidden() {
+    let dir = small("hand", "keptWord mergeWord\n");
+    let save = |path: &str, text: &str, title: &str| {
+        std::fs::write(dir.join(path), text).unwrap();
+        git(&dir, &["add", "-A"]);
+        git(&dir, &["commit", "-qm", title]);
+    };
+    git(&dir, &["checkout", "-qb", "side"]);
+    save("b", "side\n", "Side work");
+    git(&dir, &["checkout", "-q", "main"]);
+    save("c", "main\n", "Main work");
+    git(&dir, &["merge", "-q", "--no-ff", "--no-commit", "side"]);
+    save("a", "keptWord\n", "Merge side");
+    let (_, text) = grepback(&dir, &["mergeWord", "--commits"]);
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("these commits together make 1, and it is here 0 times now."), "{text}");
+    let (_, text) = grepback(&dir, &["keptWord", "--commits"]);
+    assert!(!text.contains("Merges are not listed"), "{text}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The base went on after this branch had left it. Then "more" is not the work of this branch, and that is said.
+#[test]
+fn a_check_against_a_base_that_went_on() {
+    let dir = small("parted", "oldName oldName\n");
+    let save = |path: &str, text: &str, title: &str| {
+        std::fs::write(dir.join(path), text).unwrap();
+        git(&dir, &["add", "-A"]);
+        git(&dir, &["commit", "-qm", title]);
+    };
+    git(&dir, &["checkout", "-qb", "feature"]);
+    save("b", "something else\n", "Feature");
+    git(&dir, &["checkout", "-q", "main"]);
+    save("a", "oldName newName\n", "One less");
+    git(&dir, &["checkout", "-q", "feature"]);
+    let (code, text) = grepback(&dir, &["oldName", "--base", "main"]);
+    assert!(code == Some(1) && text.contains("MORE  oldName: 2 now, 1 allowed"), "{text}");
+    assert!(
+        text.contains("main has changes that are not in this branch yet.") && text.contains("it was here 2"),
+        "{text}"
+    );
+    // The command that it proposes gives the answer that this branch deserves.
+    let next = text.lines().find_map(|l| l.split("oldName --base ").nth(1)).unwrap().trim();
+    let (code, text) = grepback(&dir, &["oldName", "--base", next]);
+    assert!(code == Some(0) && text.contains("ok    oldName: 2 now, 2 allowed"), "{text}");
+    // After a merge there is nothing to say: everything of the base is here.
+    git(&dir, &["merge", "-q", "-m", "Merge main", "main"]);
+    save("b", "oldName oldName\n", "Two more");
+    let (code, text) = grepback(&dir, &["oldName", "--base", "main"]);
+    assert!(code == Some(1) && !text.contains("not in this branch yet"), "{text}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Arabic as people type it: the word with a hamza is proposed when somebody leaves it away.
+#[test]
+fn a_letter_in_another_form_is_proposed() {
+    let dir = small("hamza", "أهلًا إدارة sara\n");
+    for (asked, there) in [("اهلا", "أهلًا"), ("اداره", "إدارة")] {
+        let (_, text) = grepback(&dir, &[asked, "--was"]);
+        assert!(text.contains(&format!("But here: {there}")), "{text}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
 }

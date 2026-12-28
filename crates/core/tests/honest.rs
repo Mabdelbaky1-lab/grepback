@@ -308,6 +308,48 @@ fn never_looks_into_every_corner_of_a_branch() {
     assert_eq!(told(&all, "zebra").0, "never");
 }
 
+/// A branch or a version that was never merged is a part of the project, too: "never" would be wrong.
+#[test]
+fn never_looks_at_branches_that_were_not_merged() {
+    let l = Lab::init("open", &[]);
+    l.write("a", b"base\n");
+    l.commit("Base");
+    l.git(&["checkout", "-q", "-b", "try/cache"]);
+    l.write("b", b"standsThere wentThere\n");
+    l.write("vendor/x.c", b"copiedThere\n");
+    l.commit("Try it");
+    l.write("b", b"standsThere\n");
+    l.commit("Without one of them");
+    l.git(&["tag", "-a", "-m", "x", "v0.1-try"]);
+    l.git(&["checkout", "-q", "main"]);
+    l.write("a", b"base second\n");
+    l.commit("Go on");
+    // A tag can name a file, too, and git keeps notes and other things of its own beside the branches.
+    let file = l.git(&["rev-parse", "HEAD:a"]);
+    l.git(&["tag", "a-file", file.trim()]);
+    let all = open(&l);
+    for (word, left, now) in
+        [("standsThere", None, 1), ("wentThere", Some("Without one of them"), 0), ("copiedThere", None, 0)]
+    {
+        let (s, e) = told(&all, word);
+        assert_eq!(s, "only_on_branches", "{word}");
+        let b = e.branch.unwrap();
+        assert_eq!((b.came.title.as_str(), b.left.as_ref().map(|s| s.title.as_str())), ("Try it", left), "{word}");
+        let o = b.open.unwrap();
+        assert_eq!((o.name.as_str(), o.now), ("try/cache", now), "{word}");
+    }
+    let (s, e) = told(&all, "zebra");
+    assert!(s == "never" && e.open_branches);
+    // Only the tag is left, and later the word is on the main line behind an older version.
+    l.git(&["branch", "-q", "-D", "try/cache"]);
+    assert_eq!(told(&open(&l), "standsThere").1.branch.unwrap().open.unwrap().name, "v0.1-try");
+    let old = list(&l.0, &Wish { tip: "main~1".into(), ..Default::default() }).unwrap();
+    assert_eq!(told(&old, "second").1.branch.unwrap().open.unwrap().name, "main");
+    // A branch whose commit is lost: nobody may say "never" any more.
+    l.write(".git/refs/heads/lost", b"1234567890123456789012345678901234567890\n");
+    assert_eq!(told(&open(&l), "zebra").0, "not_found");
+}
+
 /// The words that came in the change in which another one went, also when they have gone since.
 #[test]
 fn what_took_its_place() {

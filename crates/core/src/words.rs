@@ -76,6 +76,19 @@ pub fn bare(s: &str) -> String {
     apart(s).chars().filter(|c| !matches!(*c as u32, 0x300..=0x36F)).flat_map(char::to_lowercase).collect()
 }
 
+/// The same, and Arabic as people type it in a hurry: one form of the alif, no vowel signs, no long stroke, and one form
+/// each for the last letters that are often mixed up. `أهلًا` is `اهلا`.
+pub fn loose(s: &str) -> String {
+    let form = |c: char| match c as u32 {
+        0x64B..=0x655 | 0x670 | 0x640 => None,
+        0x671 => Some('\u{627}'),
+        0x649 => Some('\u{64A}'),
+        0x629 => Some('\u{647}'),
+        _ => Some(c),
+    };
+    bare(s).chars().filter_map(form).collect()
+}
+
 /// All words of a text.
 pub fn all(text: &[u8], give: &mut impl FnMut(&[u8])) {
     runs(text, 0, text.len(), give);

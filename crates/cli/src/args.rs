@@ -20,6 +20,7 @@ grepback: type any word and see its life in a project
 For build machines (they end with 1 when there is more of it than allowed)
   grepback OLD --at-most N        not more than N times
   grepback OLD --base REV         not more than in the branch, version or commit REV
+  They read commits, not changes that are not committed yet.
 
 More about a word
   --came                          how it came, not how it left
@@ -60,7 +61,7 @@ A list that came with a project from a stranger is as good as the stranger: --fr
 WHEN is a day (2026-12-01), a time (7d, 2w, 3m, 1y), a branch, a version or a commit.
 A word that starts with a dash goes behind -- at the end.";
 
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct Args {
     /// "" for the life of words, else what was asked with a dash.
     pub command: &'static str,

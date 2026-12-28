@@ -347,8 +347,10 @@ fn place(repo: &Repo, chosen: Option<&Path>) -> Result<PathBuf, Error> {
     let Some(cache) = cache else { return Err(Error::Io("no place for the list: give one with --list-dir".into())) };
     let name = Oid::new(&sha1(repo.common.to_string_lossy().as_bytes())).hex(grepback_git::OidKind::Sha1);
     let folder = cache.join("grepback").join(name);
-    std::fs::create_dir_all(&folder).map_err(|e| io(&folder, e))?;
-    own(&folder).ok_or_else(|| Error::Io(format!("{}: no list can be written here", folder.display())))
+    let other =
+        |why: &str| Error::Io(format!("{}: {why}. Name another place for the list: --list-dir DIR", folder.display()));
+    std::fs::create_dir_all(&folder).map_err(|e| other(&e.to_string()))?;
+    own(&folder).ok_or_else(|| other("no list can be written here"))
 }
 /// A repository without files of its own that lies as a plain folder in the files of another project. `git clone` brings
 /// such a folder with everything in it, also with links and with a list that somebody has made up. It never brings a folder

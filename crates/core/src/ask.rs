@@ -6,7 +6,7 @@ use crate::list::List;
 use crate::skip::{Left, Reason, HEAD};
 use crate::stay::{by_content, count_stays};
 use crate::story::Still;
-use crate::walk::{all_commits, walk, Line, Step};
+use crate::walk::{all_commits, commits_from, walk, Line, Reached, Step};
 use crate::words::{self, is_tight, is_word_char, Needle, LONGEST};
 pub use crate::words::{parts, How};
 use crate::{each, secret, Error, Progress};
@@ -161,6 +161,9 @@ pub struct Check {
     pub files: Vec<FileChange>,
     /// More of it, in files that are not counted.
     pub uncounted: Still,
+    /// There is more than in the base, and the base has changes that are not here yet: the commit at which the two parted,
+    /// and the number there. Then "more" can be the work of the others.
+    pub parted: Option<(Oid, i64)>,
 }
 impl Check {
     pub fn ok(&self) -> bool {
@@ -429,6 +432,7 @@ impl List {
     pub fn near(&self, asked: &str, most: usize, p: &Progress) -> Result<Vec<String>, Error> {
         let small: Vec<char> = asked.to_lowercase().chars().collect();
         let signs = (!asked.is_ascii()).then(|| words::apart(asked));
+        let typed = words::loose(asked);
         let mut best: HashMap<String, (usize, i64)> = HashMap::new();
         for piece in 0..self.pieces.len() {
             let look = |e: &crate::index::Entry, _: &dyn Fn() -> Result<Hits, Error>| {
@@ -436,8 +440,18 @@ impl List {
                 let same = w.chars().flat_map(char::to_lowercase).zip(&small).take_while(|(a, b)| a == *b).count();
                 // The same signs on the screen, written in another way: the best answer of all.
                 let twin = signs.as_ref().is_some_and(|l| !w.is_ascii() && words::apart(&w) == *l);
-                let same = if twin { usize::MAX } else { same };
-                let good = twin || same >= small.len().min(3) && same * 3 >= small.len() * 2 && !secret::is_secret(&w);
+                // As people type it: without marks, and with one form of the letter for all.
+                let sister = signs.is_some() && !w.is_ascii() && words::loose(&w) == typed;
+                let same = if twin {
+                    usize::MAX
+                } else if sister {
+                    usize::MAX - 1
+                } else {
+                    same
+                };
+                let good = twin
+                    || sister
+                    || same >= small.len().min(3) && same * 3 >= small.len() * 2 && !secret::is_secret(&w);
                 Ok(good.then(|| (w.into_owned(), same, e.now)))
             };
             for (w, same, now) in self.all(piece, p, b"", look, |_| false)? {
@@ -727,14 +741,42 @@ impl List {
         let uncounted = self.outside_at(&needle, self.steps() as u32 - 1, true)?;
         let mut files = vec![];
         let mut allowed = at_most.unwrap_or(i64::MAX);
+        let mut parted = None;
         if let Some(base) = base {
-            let tree = r.commit(&self.repo.resolve(base)?)?.tree;
+            let base = self.repo.resolve(base)?;
+            let tree = r.commit(&base)?.tree;
             files = self.between(Some(tree), head, &needle, &out)?;
             let grew: i64 = files.iter().map(|f| f.after - f.before).sum();
             files.retain(|f| f.after > f.before);
             allowed = allowed.min(now - grew);
+            if grew > 0 {
+                if let Some(id) = self.parted(base)? {
+                    parted = Some((id, self.count_in(r.commit(&id)?.tree, &needle, p)?));
+                }
+            }
         }
-        Ok(Check { asked: asked.into(), allowed, now, files, uncounted })
+        Ok(Check { asked: asked.into(), allowed, now, files, uncounted, parted })
+    }
+    /// The newest commit that this history and another one share. `None`: everything of the other one is here already, or
+    /// they share nothing.
+    fn parted(&self, base: Oid) -> Result<Option<Oid>, Error> {
+        let ids = |tip: Oid, known: &HashSet<Oid>| commits_from(&self.repo, &[tip], known, true, usize::MAX);
+        let all = |x: Option<Reached>| x.map(|x| x.1.into_keys().collect::<HashSet<_>>());
+        let theirs = all(ids(base, &HashSet::new())?).unwrap_or_default();
+        let ours = all(ids(self.tip, &theirs)?).unwrap_or_default();
+        let mut r = self.repo.reader(1 << 22)?;
+        let mut best: Option<(i64, Oid)> = theirs.contains(&self.tip).then_some((0, self.tip));
+        for id in ours {
+            for q in self.repo.commit(&mut r, &id)?.parents {
+                if q == base {
+                    return Ok(None);
+                }
+                if theirs.contains(&q) {
+                    best = best.max(Some((self.repo.commit(&mut r, &q)?.committed, q)));
+                }
+            }
+        }
+        Ok(best.map(|b| b.1).filter(|id| *id != base))
     }
 }
 

@@ -13,7 +13,7 @@
 
 use crate::args::Args;
 use crate::draw::{count, date, fit, times};
-use crate::{again, beside};
+use crate::{again, beside, no_branch};
 use grepback_core::ask::{How, Kind, Life};
 use grepback_core::json::Json;
 use grepback_core::list::List;
@@ -110,16 +110,21 @@ fn nowhere(l: &List, dates: &[i64], word: &str, e: &Elsewhere, say: &mut Lines) 
     let there = e.outside.as_ref().is_some_and(|o| o.left.is_none());
     let mut lines = [vec![], vec![]];
     if let Some(b) = &e.branch {
-        lines[1].push(if there {
-            "Also tried on a side branch, and thrown away there.".to_string()
-        } else {
-            format!("{word}: only tried on a side branch, never in the counted files of the main line.")
+        lines[1].push(match &b.open {
+            Some(o) => {
+                let still = if o.now > 0 { format!(", {} there now", times(o.now)) } else { String::new() };
+                let name = fit(&secret::plain(&o.name), 60);
+                format!("{word}: not in this history, only on {name}, which is not merged into it{still}.")
+            }
+            None if there => "Also tried on a side branch, and thrown away there.".to_string(),
+            None => format!("{word}: only tried on a side branch, never in the counted files of the main line."),
         });
         let step = |s: &Step| format!("{} by {}: {}", date(s.date), &s.id.short()[..7], said(&secret::line(&s.title)));
         lines[1].push(format!("Came {}", step(&b.came)));
-        lines[1].push(match &b.left {
-            Some(s) => format!("Went {}", step(s)),
-            None => "The merge did not bring it.".into(),
+        lines[1].extend(match (&b.left, &b.open) {
+            (Some(s), _) => Some(format!("Went {}", step(s))),
+            (None, None) => Some("The merge did not bring it.".into()),
+            (None, Some(_)) => None,
         });
     }
     if let Some(o) = &e.outside {
@@ -158,14 +163,14 @@ fn nowhere(l: &List, dates: &[i64], word: &str, e: &Elsewhere, say: &mut Lines) 
     }
     if e.all() {
         let below = if l.only.is_empty() { "" } else { " below these paths" };
-        let side = if (0..l.steps()).any(|k| l.step(k).merge) { ", and on no merged branch" } else { "" };
+        let side = no_branch(l, e);
         say.must(format!("{word}: never here. Not in any text file{below} of any change{side}."));
         return "";
     }
     say.must(format!("{word}: not found in the counted files of the {steps} of the main line."));
     let mut open = vec![];
     if !e.branches_searched {
-        open.push("all merged branches");
+        open.push("all branches");
     }
     if !e.outside_searched {
         open.push("all files that are not counted");
@@ -325,7 +330,15 @@ fn one(l: &List, a: &Args, dates: &[i64], asked: &str, p: &Progress, j: &mut Jso
     }
     if !next.is_empty() {
         let word = if next == "--left-out" { "" } else { asked };
-        say.may(1, format!("More: {}", again(a, word, next)));
+        // On a branch that is not merged only that branch can tell more.
+        let open = e.as_ref().and_then(|e| e.branch.as_ref()?.open.as_ref()).filter(|_| next == "--commits");
+        say.may(
+            1,
+            match open {
+                Some(o) => format!("More: {}", again(&Args { tip: o.name.clone(), ..a.clone() }, asked, "--was")),
+                None => format!("More: {}", again(a, word, next)),
+            },
+        );
     }
     let text = say.text();
     j.object(|j| {

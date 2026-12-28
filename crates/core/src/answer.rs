@@ -59,9 +59,9 @@ pub fn about(j: &mut Json, l: &List) {
 /// | | |
 /// |---|---|
 /// | `there`, `gone` | in the counted files of the main line |
-/// | `only_on_branches` | it came and went on a merged branch: tried and thrown away |
+/// | `only_on_branches` | it came and went on a merged branch: tried and thrown away. Or it is on a branch or version that is not merged: `on_branches.not_merged` names it |
 /// | `only_in_uncounted` | it stands, or stood, only in files that are not counted. When it still does, this is said even if a branch had it, too |
-/// | `never` | nowhere in this history |
+/// | `never` | nowhere: not in this history, and on no other branch or version |
 /// | `not_found` | not found, but not everything could be looked at |
 pub fn status(l: &List, life: &Life, e: Option<&Elsewhere>) -> &'static str {
     match (life.first, life.left(), e) {
@@ -94,6 +94,13 @@ pub fn elsewhere(j: &mut Json, l: &List, e: Option<&Elsewhere>) {
                     j.null();
                 }
             }
+            j.key("not_merged");
+            match &b.open {
+                Some(o) => j.object(|j| {
+                    j.key("name").text(&secret::plain(&o.name)).key("now").number(o.now);
+                }),
+                None => j.null(),
+            };
         }),
     };
     j.key("in_uncounted");
@@ -287,11 +294,12 @@ pub fn why(l: &List, t: &Told) -> String {
     j.out
 }
 
-pub fn commits(l: &List, asked: &str, all: &[(Step, i64)]) -> String {
+/// `now`: how often it is there at the end. Merges are not listed, so the changes together can make another number.
+pub fn commits(l: &List, asked: &str, all: &[(Step, i64)], now: i64) -> String {
     let mut j = Json::default();
     j.object(|j| {
         about(j, l);
-        j.key("word").text(&secret::word(asked)).key("commits").list(|j| {
+        j.key("word").text(&secret::word(asked)).key("now").number(now).key("commits").list(|j| {
             for (s, n) in all {
                 j.object(|j| {
                     j.key("commit").text(&s.id.hex(l.repo.kind)).key("date").text(&day::text(s.date));
@@ -405,6 +413,14 @@ pub fn check(l: &List, checks: &[Check]) -> String {
                     // More of it, not in `now`: for example in a folder with copies of other projects.
                     j.key("in_uncounted_files");
                     still_in(j, &c.uncounted);
+                    // The base went on after this branch had left it: where that was, and the number there.
+                    j.key("parted");
+                    match &c.parted {
+                        Some((id, n)) => j.object(|j| {
+                            j.key("commit").text(&id.hex(l.repo.kind)).key("count").number(*n);
+                        }),
+                        None => j.null(),
+                    };
                     files(j, &c.files);
                 });
             }

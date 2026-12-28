@@ -170,14 +170,24 @@ fn reply(a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error> {
         "commits" => {
             need(1..=1, "--commits needs one word or piece of text: grepback WORD --commits")?;
             let all = l.commits(&Needle::like(&a.words[0], a.how), p)?;
+            let now = find(&a.words[0])?.hits.iter().map(|h| h.1).sum::<i64>();
             if a.json {
-                *out = answer::commits(&l, &a.words[0], &all) + "\n";
+                *out = answer::commits(&l, &a.words[0], &all, now) + "\n";
             } else {
                 for (s, n) in &all {
                     let n = if *n > 0 { paint.good(&format!("{n:>+7}")) } else { paint.bad(&format!("{n:>+7}")) };
                     *out += &format!("{n}  {}\n", title(s));
                 }
                 *out += &paint.quiet(&format!("  {} on all merged branches\n", count(all.len() as i64, "commit")));
+                let sum = all.iter().map(|x| x.1).sum::<i64>();
+                if sum != now {
+                    *out += &draw::wrap(&format!(
+                        "Merges are not listed, and here they changed the number, too: these commits together make {}, \
+                         and it is here {} now.",
+                        number(sum),
+                        times(now)
+                    ));
+                }
             }
             Ok(all.is_empty() as u8)
         }
@@ -212,6 +222,16 @@ fn reply(a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error> {
                     } else {
                         *out += &paint.bad(&format!("MORE  {numbers}\n"));
                         files(&c.files, &paint, out);
+                    }
+                    if let (Some((id, n)), Some(base)) = (&c.parted, base) {
+                        let id = &id.hex(l.repo.kind)[..10];
+                        *out += &draw::wrap(&format!(
+                            "{} has changes that are not in this branch yet. Where the two parted, at {id}, it was here {}.",
+                            fit(&secret::plain(base), 40),
+                            times(*n)
+                        ));
+                        let ask = format!("--base {id}");
+                        *out += &format!("  Only what this branch added: {}\n", again(a, &c.asked, &ask));
                     }
                     // "ok" is said of the files that are counted.
                     *out += &match &c.uncounted {
@@ -310,7 +330,8 @@ fn project(l: &List) -> String {
 fn head(l: &List, dates: &[i64], left: &str, paint: &Paint) -> String {
     let (a, b) = (dates[0], dates[dates.len() - 1]);
     let say = if b - a > 90 * day::DAY { draw::month } else { draw::date };
-    let right = format!("{}, {} to {}", count(l.steps() as i64, "change"), say(a), say(b));
+    let time = if say(a) == say(b) { say(a) } else { format!("{} to {}", say(a), say(b)) };
+    let right = format!("{}, {time}", count(l.steps() as i64, "change"));
     let left = fit(left, draw::WIDE - 5 - right.len());
     let gap = " ".repeat(draw::WIDE - 3 - right.len() - draw::width(&left));
     format!("\n  {}{gap}{}\n\n", paint.strong(&left), paint.quiet(&right))
@@ -366,6 +387,7 @@ fn life(
     let there: Vec<(String, &Hits)> =
         found.iter().filter(|f| !f.hits.is_empty()).map(|f| (secret::word(&f.asked), &f.hits)).collect();
     let name = project(l);
+    let mut searched = false;
     if !there.is_empty() {
         *out += &head(l, dates, if there.len() == 1 { &there[0].0 } else { &name }, paint);
         *out += &draw::lives(l, dates, &there, paint);
@@ -374,7 +396,7 @@ fn life(
     for f in found {
         let word = secret::word(&f.asked);
         if f.hits.is_empty() {
-            never(l, a, f, &word, p, paint, out)?;
+            searched = never(l, a, f, &word, p, paint, out)? && found.len() == 1;
             continue;
         }
         if f.words.len() > 1 || f.words.first().is_some_and(|w| w.0 != f.asked) {
@@ -394,14 +416,15 @@ fn life(
             *out += &(again(a, &f.asked, "--why") + "\n");
         }
     }
-    not_counted(l, a, paint, out);
+    not_counted(l, a, searched, paint, out);
     Ok(())
 }
 /// For a word that the main line does not know: what is known of it elsewhere.
 fn beside(l: &List, a: &Args, f: &Found, p: &Progress) -> Result<Option<Elsewhere>, Error> {
     f.hits.is_empty().then(|| l.elsewhere(&Needle::like(&f.asked, a.how), p)).transpose()
 }
-/// The main line does not know this word. "Never" is said only when everything was looked at.
+/// The main line does not know this word. "Never" is said only when everything was looked at. `true`: the files that are
+/// not counted were searched, and it is not there.
 fn never(
     l: &List,
     a: &Args,
@@ -410,17 +433,27 @@ fn never(
     p: &Progress,
     paint: &Paint,
     out: &mut String,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     let what = if f.words.is_empty() && a.how == How::Exact { "This text" } else { word };
     let steps = count(l.steps() as i64, "change");
     let e = beside(l, a, f, p)?.unwrap_or_default();
     let day = |s: &Step| draw::date(s.date);
     if let Some(b) = &e.branch {
-        let went = match &b.left {
-            Some(s) => format!("It came on {} and went on {}.", day(&b.came), day(s)),
-            None => format!("It came there on {}, and the merge did not bring it.", day(&b.came)),
+        let went = match (&b.left, &b.open) {
+            (Some(s), _) => format!("It came on {} and went on {}.", day(&b.came), day(s)),
+            (None, Some(o)) if o.now > 0 => {
+                format!("It came there on {}, and it is there {}.", day(&b.came), times(o.now))
+            }
+            (None, Some(_)) => format!("It came there on {}.", day(&b.came)),
+            (None, None) => format!("It came there on {}, and the merge did not bring it.", day(&b.came)),
         };
-        *out += &draw::wrap(&format!("{what} was never on the main line, but on a merged branch. {went}"));
+        *out += &draw::wrap(&match &b.open {
+            Some(o) => {
+                let name = fit(&secret::plain(&o.name), 60);
+                format!("{what} is not in this history, but on {name}, which is not merged into it. {went}")
+            }
+            None => format!("{what} was never on the main line, but on a merged branch. {went}"),
+        });
         *out += "\n";
         for (say, s) in [("Came", Some(&b.came)), ("Went", b.left.as_ref())] {
             if let Some(s) = s {
@@ -428,7 +461,13 @@ fn never(
                 *out += &format!("    {sign}  {}\n", title(s));
             }
         }
-        *out += &format!("\n  {}{}\n", paint.quiet("All commits with it: "), again(a, &f.asked, "--commits"));
+        *out += &match &b.open {
+            Some(o) => {
+                let there = Args { tip: o.name.clone(), ..a.clone() };
+                format!("\n  {}{}\n", paint.quiet("Its life there: "), again(&there, &f.asked, ""))
+            }
+            None => format!("\n  {}{}\n", paint.quiet("All commits with it: "), again(a, &f.asked, "--commits")),
+        };
     }
     if let Some(o) = &e.outside {
         let dates = l.dates();
@@ -452,7 +491,7 @@ fn never(
         let mut open = vec![];
         if !e.branches_searched {
             open.push(format!(
-                "Merged branches could not all be searched. This may take long: {}",
+                "Branches could not all be searched. The merged ones, which may take long: {}",
                 again(a, &f.asked, "--commits")
             ));
         }
@@ -463,8 +502,7 @@ fn never(
         *out += &draw::wrap(&if l.cut() {
             format!("{what} is not in this copy, which holds only the newest {steps}.")
         } else if open.is_empty() {
-            let side = if (0..l.steps()).any(|k| l.step(k).merge) { ", and on no merged branch" } else { "" };
-            format!("{what} was never here. Not in any text file{below} of any change{side}.")
+            format!("{what} was never here. Not in any text file{below} of any change{}.", no_branch(l, &e))
         } else {
             format!("{what} was not found in the counted files of the {steps} of the main line.")
         });
@@ -479,7 +517,17 @@ fn never(
     } else if !near.is_empty() {
         *out += &format!("  {} {}\n", paint.quiet("But here:"), near.join("  "));
     }
-    Ok(())
+    Ok(e.outside_searched && e.outside.is_none())
+}
+/// The end of the sentence with "never": which branches were searched, too.
+fn no_branch(l: &List, e: &Elsewhere) -> &'static str {
+    if e.open_branches {
+        ", and on no branch, merged or not"
+    } else if (0..l.steps()).any(|k| l.step(k).merge) {
+        ", and on no merged branch"
+    } else {
+        ""
+    }
 }
 /// "Gone" is said of the files that are counted. When the word stands in another one, that is said, too.
 fn still(l: &List, a: &Args, asked: &str) -> Result<String, Error> {
@@ -510,11 +558,15 @@ fn asked_out(l: &List) -> String {
     }
     out
 }
-/// Every picture ends with what is not in it.
-fn not_counted(l: &List, a: &Args, paint: &Paint, out: &mut String) {
+/// Every picture ends with what is not in it. `searched`: "never" was said, and that was said of these files, too.
+fn not_counted(l: &List, a: &Args, searched: bool, paint: &Paint, out: &mut String) {
     let n = l.left().iter().filter(|x| x.now() > 0).map(|x| x.now() as i64).sum::<i64>();
     if n > 0 {
-        *out += &paint.quiet(&format!("  Not counted: {}. Which and why: ", count(n, "file")));
+        *out += &paint.quiet(&format!(
+            "  Not counted{}: {}. Which and why: ",
+            if searched { ", but searched for this answer" } else { "" },
+            count(n, "file")
+        ));
         *out += &(again(a, "", "--left-out") + "\n");
     }
     if !l.only.is_empty() {
@@ -632,7 +684,7 @@ fn finish(
     // The check judges each file as it is today, so its number can be higher than that of the picture.
     let now = l.now_alone(&Needle::like(&old.asked, args.how), x.now)?;
     *out += &(again(args, &old.asked, &format!("--at-most {now}")) + "\n");
-    not_counted(l, args, paint, out);
+    not_counted(l, args, false, paint, out);
     Ok(())
 }
 
@@ -727,9 +779,9 @@ fn why(l: &List, a: &Args, p: &Progress, paint: &Paint, out: &mut String) -> Res
     let word = secret::word(&a.words[0]);
     let Some(w) = why else {
         out.push('\n');
-        never(l, a, &f, &word, p, paint, out)?;
+        let searched = never(l, a, &f, &word, p, paint, out)?;
         out.push('\n');
-        not_counted(l, a, paint, out);
+        not_counted(l, a, searched, paint, out);
         return Ok(1);
     };
     let dates = l.dates();
@@ -793,7 +845,7 @@ fn why(l: &List, a: &Args, p: &Progress, paint: &Paint, out: &mut String) -> Res
         *out += &(again(a, &f.asked, &format!("--to {}", typed(&secret::word(&came[0].0)))) + "\n");
     }
     out.push('\n');
-    not_counted(l, a, paint, out);
+    not_counted(l, a, false, paint, out);
     Ok(0)
 }
 
@@ -991,7 +1043,7 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
     // First under a new name beside it, so that nobody ever sees half a page.
     let half = file.with_file_name(format!(".{}.half", list::new_name()));
     let io = |e: std::io::Error| Error::Io(format!("{shown}: {e}"));
-    let done = index::new_file(&half)?.write_all(&whole).and_then(|()| std::fs::rename(&half, file));
+    let done = new_file(&half, file)?.write_all(&whole).and_then(|()| std::fs::rename(&half, file));
     if let Err(e) = done {
         let _ = std::fs::remove_file(&half);
         return Err(io(e));
@@ -999,6 +1051,14 @@ fn page(l: &List, a: &Args, p: &Progress, out: &mut String) -> Result<u8, Error>
     let use_it = if end == "page" { "Only the packed data, for another program" } else { "Open it in any browser" };
     *out += &format!("{shown} ({:.1} MB). {use_it}.\n", whole.len() as f64 / 1e6);
     Ok(0)
+}
+/// A new file beside the one that is wanted. When that fails, the name that was asked for is said, not the one beside it.
+fn new_file(half: &Path, wanted: &Path) -> Result<std::fs::File, Error> {
+    let (half_, wanted) = (half.display().to_string(), secret::plain(&wanted.display().to_string()));
+    index::new_file(half).map_err(|e| match e {
+        Error::Io(s) => Error::Io(s.replace(&half_, &wanted)),
+        e => e,
+    })
 }
 /// The folder of a page in parts, without the sign at its end: with it a link would look like the folder it leads to.
 fn bare(dir: &Path) -> std::path::PathBuf {
@@ -1076,7 +1136,7 @@ fn fill(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<String, Error> {
         let folder = path.parent().unwrap_or(&dir);
         std::fs::create_dir_all(folder).map_err(|e| io(folder, e))?;
         let half = folder.join(format!(".{}.half", list::new_name()));
-        let done = index::new_file(&half)?.write_all(data).and_then(|()| std::fs::rename(&half, path));
+        let done = new_file(&half, path)?.write_all(data).and_then(|()| std::fs::rename(&half, path));
         if let Err(e) = done {
             let _ = std::fs::remove_file(&half);
             return Err(io(path, e));

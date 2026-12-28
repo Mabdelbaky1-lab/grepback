@@ -7,7 +7,7 @@ use crate::index::{Entry, Segment};
 use crate::list::List;
 use crate::people::People;
 use crate::skip::{Left, Reason, Skip, HEAD};
-use crate::walk::{all_commits, walk, Area, Line, Step};
+use crate::walk::{all_commits, branches, commits_from, short_name, walk, Area, Line, Step};
 use crate::words::{self, Needle};
 use crate::{each, secret, Error, Progress};
 use grepback_git::{Oid, Place};
@@ -487,11 +487,21 @@ pub enum Still {
     /// Nobody can say it: these files are too large, or not on this computer.
     Unknown,
 }
-/// A word that came with a merged branch and went before the merge, or was left behind by it.
+/// A word that came with a merged branch and went before the merge, or was left behind by it. Or one of a branch or a
+/// version that is not merged.
 #[derive(Clone, Debug)]
 pub struct OnBranch {
     pub came: Step,
     pub left: Option<Step>,
+    pub open: Option<Open>,
+}
+/// A branch or a version that is not merged into the one that was asked about.
+#[derive(Clone, Debug)]
+pub struct Open {
+    /// As `--tip` takes it.
+    pub name: String,
+    /// So often it stands at its end, in files that are counted.
+    pub now: i64,
 }
 /// A word that stood only in files that are not counted.
 #[derive(Clone, Debug)]
@@ -505,8 +515,10 @@ pub struct Outside {
 #[derive(Clone, Debug, Default)]
 pub struct Elsewhere {
     pub branch: Option<OnBranch>,
-    /// Merged branches were searched, or there are none.
+    /// All branches were searched, merged or not, or there are none.
     pub branches_searched: bool,
+    /// There are branches or versions that are not merged.
+    pub open_branches: bool,
     pub outside: Option<Outside>,
     /// The files that are not counted were searched in all their versions, or there are none.
     pub outside_searched: bool,
@@ -524,7 +536,7 @@ fn on_branch(hits: &[(Step, i64)]) -> Option<OnBranch> {
     let first = |merge: bool| hits.iter().find(|h| h.1 > 0 && h.0.merge == merge);
     let last = |merge: bool| hits.iter().rev().find(|h| h.1 < 0 && h.0.merge == merge);
     let came = first(false).or_else(|| first(true))?.0.clone();
-    Some(OnBranch { came, left: last(false).or_else(|| last(true)).map(|h| h.0.clone()) })
+    Some(OnBranch { came, left: last(false).or_else(|| last(true)).map(|h| h.0.clone()), open: None })
 }
 
 /// More commits than that are only searched when somebody asks for it (`--commits`).
@@ -620,13 +632,14 @@ impl List {
     pub fn elsewhere(&self, needle: &Needle, p: &Progress) -> Result<Elsewhere, Error> {
         let mut e = Elsewhere { branches_searched: true, outside_searched: true, ..Default::default() };
         let mut side = None;
+        let mut known: HashSet<Oid> = (0..self.steps()).map(|k| self.id(k)).collect();
         if (0..self.steps()).any(|k| self.step(k).merge) {
             match all_commits(&self.repo, self.tip, true, MOST_COMMITS)? {
                 None => e.branches_searched = false,
                 Some(line) => {
-                    let main: HashSet<Oid> = (0..self.steps()).map(|k| self.id(k)).collect();
-                    let (steps, trees) =
-                        line.steps.into_iter().zip(line.trees).filter(|x| !main.contains(&x.0.id)).unzip();
+                    // Every commit is asked for once; those of the main line are known already.
+                    let (steps, trees): (Vec<Step>, Vec<_>) =
+                        line.steps.into_iter().zip(line.trees).filter(|x| known.insert(x.0.id)).unzip();
                     let line = Line { steps, trees, cut: line.cut };
                     let (hits, left) = self.commits_of(&line, needle, p)?;
                     e.branch = on_branch(&hits);
@@ -659,7 +672,52 @@ impl List {
             e.branches_searched = all;
             e.branch = hits.and_then(|h| on_branch(&of_steps(&line, h)));
         }
+        if e.branch.is_none() && e.outside.is_none() && e.branches_searched {
+            // Commits that cannot be read on a branch of somebody else do not spoil the whole answer.
+            match self.on_open_branches(needle, &known, &mut e, p) {
+                Err(Error::Git(_) | Error::Partial(_)) => e.branches_searched = false,
+                x => x?,
+            }
+        }
         Ok(e)
+    }
+    /// The last look before somebody says "never": branches and versions that are not merged. `known`: everything that is.
+    fn on_open_branches(
+        &self,
+        needle: &Needle,
+        known: &HashSet<Oid>,
+        e: &mut Elsewhere,
+        p: &Progress,
+    ) -> Result<(), Error> {
+        let (mut names, whole) = branches(&self.repo)?;
+        names.retain(|n| !known.contains(&n.1));
+        e.open_branches = !names.is_empty();
+        e.branches_searched = whole;
+        if names.is_empty() {
+            return Ok(());
+        }
+        let tips: Vec<Oid> = names.iter().map(|n| n.1).collect();
+        let Some((line, from)) = commits_from(&self.repo, &tips, known, true, MOST_COMMITS)? else {
+            e.branches_searched = false;
+            return Ok(());
+        };
+        let (hits, left) = self.commits_of(&line, needle, p)?;
+        let mut found = on_branch(&hits);
+        if found.is_none() && !left.is_empty() {
+            let (hits, all) = self.in_left(&line, &left, needle, p)?;
+            e.branches_searched &= all;
+            found = hits.and_then(|h| on_branch(&of_steps(&line, h)));
+        }
+        let Some(mut b) = found else { return Ok(()) };
+        let (name, tip) = &names[from[&b.came.id]];
+        let now = self.count_in(self.repo.commit(&mut self.repo.reader(1 << 20)?, tip)?.tree, needle, p)?;
+        if now > 0 {
+            // Another branch may have taken it out. Here it stands.
+            b.left = None;
+        }
+        b.open = Some(Open { name: short_name(&self.repo, name, *tip), now });
+        e.branch = Some(b);
+        Ok(())
     }
     /// Searches these files, which are not counted, in all versions that the steps of a line brought. `None`: they are too
     /// many. The second answer: everything could be searched.

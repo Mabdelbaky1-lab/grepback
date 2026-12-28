@@ -67,35 +67,91 @@ pub fn main_line(repo: &Repo, tip: Oid, mut known: impl FnMut(&Oid) -> bool) -> 
 /// `git log -S`: nearly always they only bring what other commits wrote. But a person can write into a merge, too, so who
 /// wants to say "never" has to look at them, each compared with its first parent. `None`: more commits than `most`.
 pub fn all_commits(repo: &Repo, tip: Oid, merges: bool, most: usize) -> Result<Option<Line>, Error> {
+    Ok(commits_from(repo, &[tip], &HashSet::new(), merges, most)?.map(|x| x.0))
+}
+/// Commits, and from which of several ends each of them was reached first.
+pub type Reached = (Line, HashMap<Oid, usize>);
+/// The commits that can be reached from these ones, without those that are `known`. The second answer: from which of
+/// `tips` each of them was reached first.
+pub fn commits_from(
+    repo: &Repo,
+    tips: &[Oid],
+    known: &HashSet<Oid>,
+    merges: bool,
+    most: usize,
+) -> Result<Option<Reached>, Error> {
     let mut r = repo.reader(1 << 24)?;
-    let mut seen = std::collections::HashMap::from([(tip, None)]);
-    let mut todo = vec![tip];
+    let mut seen: HashMap<Oid, Option<Oid>> = HashMap::new();
+    let mut from: HashMap<Oid, usize> = HashMap::new();
     let mut list = vec![];
-    while let Some(id) = todo.pop() {
-        if seen.len() > most {
-            return Ok(None);
+    for (n, tip) in tips.iter().enumerate() {
+        let mut todo = vec![];
+        if !known.contains(tip) && seen.insert(*tip, None).is_none() {
+            todo.push(*tip);
         }
-        let c = repo.commit(&mut r, &id)?;
-        seen.insert(id, Some(c.tree));
-        for &q in &c.parents {
-            seen.entry(q).or_insert_with(|| {
-                todo.push(q);
-                None
-            });
-        }
-        let merge = c.parents.len() > 1;
-        if merges || !merge {
-            let step = Step { id, date: c.committed, merge, title: c.title };
-            list.push((step, c.parents.first().copied(), c.tree));
+        while let Some(id) = todo.pop() {
+            if seen.len() > most {
+                return Ok(None);
+            }
+            let c = repo.commit(&mut r, &id)?;
+            seen.insert(id, Some(c.tree));
+            from.insert(id, n);
+            for &q in &c.parents {
+                if !known.contains(&q) {
+                    seen.entry(q).or_insert_with(|| {
+                        todo.push(q);
+                        None
+                    });
+                }
+            }
+            let merge = c.parents.len() > 1;
+            if merges || !merge {
+                let step = Step { id, date: c.committed, merge, title: c.title };
+                list.push((step, c.parents.first().copied(), c.tree));
+            }
         }
     }
     list.sort_by_key(|x| x.0.date);
     let mut line = Line { steps: vec![], trees: vec![], cut: !repo.shallow.is_empty() };
     for (step, parent, tree) in list {
+        let before = match parent {
+            Some(q) if known.contains(&q) => Some(repo.commit(&mut r, &q)?.tree),
+            q => q.and_then(|q| seen.get(&q).copied().flatten()),
+        };
         line.steps.push(step);
-        line.trees.push((parent.and_then(|q| seen.get(&q).copied().flatten()), tree));
+        line.trees.push((before, tree));
     }
-    Ok(Some(line))
+    Ok(Some((line, from)))
+}
+/// The full names of all branches and versions of this repository with their commits, branches of its own first. Not what
+/// git keeps beside them (notes, the stash, replaced objects). `false`: a commit of them is not on this computer.
+pub fn branches(repo: &Repo) -> Result<(Vec<(String, Oid)>, bool), Error> {
+    const NOT: [&str; 5] = ["refs/replace/", "refs/notes/", "refs/stash", "refs/bisect/", "refs/original/"];
+    let mut refs = repo.refs();
+    refs.retain(|r| !NOT.iter().any(|n| r.0.starts_with(n)));
+    refs.sort_by_key(|r| KINDS.iter().position(|o| r.0.starts_with(o)).unwrap_or(KINDS.len()));
+    let mut r = repo.reader(1 << 22)?;
+    let mut whole = true;
+    refs.retain_mut(|(_, id)| match repo.peel(&mut r, *id) {
+        Ok(commit) => {
+            *id = commit;
+            true
+        }
+        // A tag can name a file or a folder. That is no version.
+        Err(grepback_git::Error::NotFound(_)) => false,
+        Err(_) => {
+            whole = false;
+            false
+        }
+    });
+    Ok((refs, whole))
+}
+const KINDS: [&str; 3] = ["refs/heads/", "refs/remotes/", "refs/tags/"];
+/// The name as people write it, when it names the same commit.
+pub fn short_name(repo: &Repo, name: &str, id: Oid) -> String {
+    let short = KINDS.iter().find_map(|k| name.strip_prefix(k)).unwrap_or(name);
+    let same = repo.resolve(short).is_ok_and(|x| x == id);
+    if same { short } else { name }.to_string()
 }
 
 /// With step `step` this version of a file came (`n` > 0) or went (`n` < 0).
