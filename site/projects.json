@@ -14,7 +14,7 @@
       "words": ["sha256", "reflog", "unsigned size_t", "strbuf_addf", "FIXME", "bash", "tcl", "whitespace", "dircache", "BitKeeper", "index", "merge"]
     },
     {
-      "name": "django", "title": "Django", "url": "https://github.com/django/django", "licence": "BSD-3-Clause", "on": true, "looked_at": null,
+      "name": "django", "title": "Django", "url": "https://github.com/django/django", "licence": "BSD-3-Clause", "on": true, "looked_at": "2026-12-28",
       "start": ["ugettext", "gettext"],
       "not": ["AUTHORS", ".github", "docs/internals/committers.txt", "docs/internals/team.txt", "docs/internals/organization.txt", "django/conf/locale", "django/contrib/admin/locale", "django/contrib/admindocs/locale", "django/contrib/auth/locale", "django/contrib/comments/locale", "django/contrib/contenttypes/locale", "django/contrib/flatpages/locale", "django/contrib/formtools/locale", "django/contrib/gis/locale", "django/contrib/humanize/locale", "django/contrib/localflavor/locale", "django/contrib/messages/locale", "django/contrib/postgres/locale", "django/contrib/redirects/locale", "django/contrib/sessions/locale", "django/contrib/sites/locale", "django/contrib/admin/static/admin/js/jquery.js", "django/contrib/admin/static/admin/js/vendor", "django/contrib/admin/static/admin/css/vendor"],
       "words": ["python_2_unicode_compatible", "HttpResponse", "TODO", "XXX", "sqlite3", "Oracle", "mysql", "Jython", "lambda", "asgiref"]
