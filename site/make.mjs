@@ -14,6 +14,7 @@ const [account, project] = (env.GITHUB_REPOSITORY || 'Mabdelbaky1-lab/grepback')
 const address = (env.ADDRESS || `https://${account.toLowerCase()}.github.io/${project}/`).replace(/\/*$/, '/'), last = env.LAST === 'none' ? '' : (env.LAST || address).replace(/\/*$/, '/');
 const code = `https://github.com/${account}/${project}`;
 const projects = JSON.parse(fs.readFileSync(path.resolve(env.PROJECTS || at('site/projects.json')), 'utf8')).projects;
+env.XDG_CACHE_HOME ||= at('lab/cache'); // the lists of words stay in this folder, not in the home folder
 const stop = why => { throw Error(why) };
 for (const p of projects) if (!/^[a-z0-9][a-z0-9-]*$/.test(p.name) || ['ar', 'w', 'look'].includes(p.name) || !p.url.startsWith('https://github.com/')) stop('a name or an address in the list of projects is not allowed: ' + p.name);
 const run = (what, args, more = {}) => execFileSync(what, args, { stdio: ['ignore', 'inherit', 'inherit'], ...more });
